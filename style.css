@@ -266,3 +266,26 @@ footer .spin {
     margin: 0;
   }
 }
+.modes {
+  display: flex;
+  justify-content: center;
+  gap: 4%;
+}
+.hero .modes button {
+  min-width: 34%;
+  font-size: min(3.2vh, 4vw);
+  padding: 0.51em 0.78em;
+  margin: 0;
+}
+.options p {
+  margin: 0.6em 0 0.1em;
+}
+.options button {
+  font-size: 0.89em;
+}
+hr {
+  height: 1px;
+  border: none;
+  background: #d4b489;
+  margin: 1em;
+}

@@ -111,3 +111,20 @@ test("wind fronts change smoothly, replay exactly and reverse crosswind", () => 
   }
   assert.ok(Math.max(...xs) > 2 && Math.min(...xs) < -2);
 });
+import { Run, conditions } from "./arcade";
+test("ring course rewards steering and rejects passes out of depth", () => {
+  const k = new Kite(),
+    run = new Run();
+  assert.equal(run.check(run.next.clone().setZ(-10), 0), false);
+  for (let i = 0; i < 7200; i++) {
+    const t = dt * i;
+    k.step(
+      conditions(t, 1, 1),
+      Math.tanh((run.next.x - k.p.x - k.v.x * 0.5) / 7),
+      0,
+    );
+    run.check(k.p, t);
+    assert.ok(k.p.y > 0 && k.strain < 1);
+  }
+  assert.ok(run.score >= 5, String(run.score));
+});

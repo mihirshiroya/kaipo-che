@@ -1,3 +1,4 @@
+import { conditions, Run, type Mode } from "./arcade";
 import "./style.css";
 import { Kite, dt, wind, contact, pilot, clamp, birdPos } from "./flight";
 import { draw, resize } from "./scene";
@@ -5,6 +6,11 @@ import type { Vector3 } from "three";
 const ui = document.querySelector("main")!;
 const save = {
   en: false,
+  sky: 1,
+  weather: 1,
+  best: 0,
+  maxHeight: 0,
+  duels: 0,
   classic: false,
   sens: 1,
   low: false,
@@ -46,6 +52,14 @@ const english = [
   "Ustad",
 ];
 const goals = [0, 0, 1, 1, 2, 3, 4, 4, 5, 7, 2];
+let mode: Mode = "campaign",
+  run = new Run();
+function breezeAt(t: number) {
+  return conditions(t, level, mode === "campaign" ? 0 : save.weather);
+}
+function daylight() {
+  return mode === "campaign" ? level : save.sky;
+}
 let level = 1,
   time = 0,
   kites: Kite[] = [],
@@ -93,10 +107,53 @@ function home() {
     L("પેંચ", "Pench") +
     "</h1>" +
     btn("map", "▶ " + L("રમો", "Play"), true) +
+    '<div class="modes">' +
+    btn("arcade", L("મુક્ત રમત", "Arcade")) +
     btn("shop", L("દુકાન", "Shop")) +
+    "</div>" +
     "</section>";
 }
+function arcade() {
+  kites = [];
+  paused = false;
+  const choice = (id: string, selected: number, values: string[]) =>
+    values.map((name, i) => btn(id + i, name, i === selected)).join("");
+  panel(
+    "<h2>" +
+      L("મુક્ત રમત", "Arcade") +
+      '</h2><div class="options"><p>' +
+      L("આકાશ", "Sky") +
+      "</p>" +
+      choice(
+        "sky",
+        [1, 5, 8].indexOf(save.sky),
+        save.en ? ["Day", "Sunset", "Night"] : ["દિવસ", "સાંજ", "રાત"],
+      ) +
+      "<p>" +
+      L("પવન", "Wind") +
+      "</p>" +
+      choice(
+        "wind",
+        save.weather - 1,
+        save.en ? ["Gentle", "Crosswind", "Gusts"] : ["હળવો", "ત્રાંસો", "ઝડપી"],
+      ) +
+      "</div><hr>" +
+      btn("practice", L("મુક્ત ઉડાન", "Free flight"), true) +
+      btn("rings", L("વલય સ્પર્ધા", "Ring rush"), true) +
+      btn("duel", L("પેંચ", "Quick duel"), true) +
+      "<p>" +
+      L("શ્રેષ્ઠ", "Records") +
+      " · ◎ " +
+      save.best +
+      " · ↑ " +
+      save.maxHeight +
+      " m · ⚔ " +
+      save.duels +
+      "</p>",
+  );
+}
 function map() {
+  mode = "campaign";
   panel(
     "<h2>" +
       L("સ્પર્ધા", "Campaign") +
@@ -204,6 +261,39 @@ function objective() {
         ][level];
 }
 function intro() {
+  if (mode !== "campaign") {
+    const desc =
+      mode === "practice"
+        ? L(
+            "મન ભરીને ઉડાવો. વિરામમાં ઉડાન પૂરી કરો.",
+            "Fly without a timer. Pause to finish your run.",
+          )
+        : mode === "rings"
+          ? L(
+              "૬૦ સેકન્ડમાં સોનેરી વલયો પકડો. દોરી ૩૬ મીટર પાસે રાખો.",
+              "Collect gold rings for 60 seconds. Keep your line near 36 m.",
+            )
+          : L(
+              "પહેલો પતંગ કાપે તે જીતે.",
+              "First cut wins. Hold pull or release when the lines touch.",
+            );
+    const title = el(mode).textContent!;
+    panel(
+      "<h2>" +
+        title +
+        "</h2><p>" +
+        desc +
+        "</p><p>" +
+        L(
+          "આંગળી ફેરવો · ↶ ↷ ચક્ર · 1× કેમેરા",
+          "Drag or ← → steer · Q / E spin · V camera",
+        ) +
+        "</p>" +
+        btn("tilt", L("ટિલ્ટ ચાલુ કરો", "Enable tilt")) +
+        btn("start", L("ઉડાવો", "Launch"), true),
+    );
+    return;
+  }
   kites = [];
   document.body.className = "";
   panel(
@@ -391,10 +481,13 @@ function start() {
   unlock();
   view = 0;
   time = cuts = lost = used = 0;
+  run = new Run();
+  acc = 0;
   reason = "";
   spawn();
   hud();
-  document.body.className = level === 8 ? "night" : level >= 5 ? "sunset" : "";
+  document.body.className =
+    daylight() === 8 ? "night" : daylight() >= 5 ? "sunset" : "";
 }
 function pause() {
   paused = true;
@@ -403,6 +496,7 @@ function pause() {
     "<h2>" +
       L("વિરામ", "Paused") +
       "</h2>" +
+      (mode === "practice" ? btn("finish", L("પૂરું કરો", "Finish")) : "") +
       btn("resume", L("ચાલુ રાખો", "Resume"), true) +
       btn("start", L("ફરી રમો", "Restart")),
   );
@@ -412,6 +506,41 @@ window.onblur = () => {
 };
 function end(win: boolean) {
   paused = true;
+  if (mode !== "campaign") {
+    const reward =
+      mode === "rings"
+        ? Math.min(100, run.score * 5)
+        : mode === "duel" && win
+          ? 25
+          : 0;
+    save.coins += reward;
+    save.best = Math.max(save.best, run.score);
+    save.maxHeight = Math.max(save.maxHeight, Math.floor(run.peak));
+    if (win && mode === "duel") save.duels++;
+    persist();
+    panel(
+      "<h2>" +
+        (win
+          ? mode === "practice"
+            ? L("ઉડાન પૂરી", "Flight complete")
+            : mode === "rings"
+              ? L("સમય પૂરો", "Time up")
+              : L("તમે જીત્યા!", "You won!")
+          : reason) +
+        "</h2><p>" +
+        (mode === "rings" ? "◎ " + run.score + " · " : "") +
+        Math.floor(time) +
+        " s · ↑ " +
+        Math.floor(run.peak) +
+        " m · ↻ " +
+        run.turns +
+        "</p>" +
+        (reward ? "<p>+ 🪙 " + reward + "</p>" : "") +
+        btn("start", L("ફરી રમો", "Again"), true) +
+        btn("arcade", L("મુક્ત રમત", "Arcade")),
+    );
+    return;
+  }
   const stars = win ? 1 + Number(!lost) + Number(used === 3) : 0;
   if (win) {
     save.stars[level - 1] = Math.max(stars, save.stars[level - 1]);
@@ -430,6 +559,20 @@ function end(win: boolean) {
 }
 ui.onclick = async (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id || "";
+  if (/^sky[0-2]$/.test(id) || /^wind[0-2]$/.test(id)) {
+    const i = Number(id.slice(-1));
+    if (id.startsWith("sky")) save.sky = [1, 5, 8][i];
+    else save.weather = i + 1;
+    persist();
+    arcade();
+    return;
+  }
+  if (id === "practice" || id === "rings" || id === "duel") {
+    mode = id;
+    level = id === "duel" ? 2 : 1;
+    intro();
+    return;
+  }
   if (/^l\d+$/.test(id)) {
     level = +id.slice(1);
     intro();
@@ -474,6 +617,8 @@ ui.onclick = async (e) => {
   const actions: Record<string, () => void> = {
     home,
     map,
+    arcade,
+    finish: () => end(true),
     settings,
     shop,
     start,
@@ -491,22 +636,24 @@ ui.onclick = async (e) => {
 function step() {
   if (view === 2) orbit += dt * 0.48;
   if (freeze) {
-    for (const k of kites) if (k.dead) k.step(wind(time, level), 0, 0);
+    for (const k of kites) if (k.dead) k.step(breezeAt(time), 0, 0);
     if ((freeze -= dt) <= 0) {
-      if (cuts >= goals[level] && level > 1) end(true);
+      if (mode !== "campaign") end(cuts > 0);
+      else if (cuts >= goals[level] && level > 1) end(true);
       else if (lost >= (level === 10 ? 2 : 3) || level === 1) end(false);
       else spawn();
     }
     return;
   }
   time += dt;
-  if (level === 1 && time >= 30) return end(true);
+  if (mode === "rings" && time >= 60) return end(true);
+  if (mode === "campaign" && level === 1 && time >= 30) return end(true);
   if (level === 9 && time >= 180) {
     reason = L("સમય પૂરો", "Time up");
     return end(false);
   }
   const a = kites[0],
-    w = wind(time, level),
+    w = breezeAt(time),
     diff = angle - zero;
   const steer =
     Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft")) ||
@@ -530,6 +677,19 @@ function step() {
     Number(keys.has("KeyE") || h.includes("cw")) -
     Number(keys.has("KeyQ") || h.includes("ccw"));
   a.step(w, steer, action, save.classic, turn);
+  run.peak = Math.max(run.peak, a.peak);
+  run.turns = a.turns;
+  if (mode === "rings" && run.check(a.p, time)) {
+    navigator.vibrate?.(18);
+    const ding = audio.createOscillator(),
+      amp = audio.createGain();
+    ding.frequency.value = 640 + Math.min(8, run.streak) * 60;
+    amp.gain.value = 0.11 * save.volume;
+    amp.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.28);
+    ding.connect(amp).connect(audio.destination);
+    ding.start();
+    ding.stop(audio.currentTime + 0.29);
+  }
   const previous = hit;
   hit = undefined;
   for (let i = 1; i < kites.length; i++) {
@@ -590,7 +750,7 @@ function frame(now: number) {
     }
     if (!paused) {
       const a = kites[0],
-        w = wind(time, level);
+        w = breezeAt(time);
       pan.pan.value = clamp(a.p.x / 20);
       breeze.gain.value =
         save.volume *
@@ -609,7 +769,8 @@ function frame(now: number) {
         " m/s · " +
         Math.round(a.length) +
         " m · ◆ " +
-        ((level === 10 ? 2 : level === 1 ? 1 : 3) - lost);
+        ((mode !== "campaign" ? 1 : level === 10 ? 2 : level === 1 ? 1 : 3) -
+          lost);
       el("meters").innerHTML =
         L("તાણ", "Tension") +
         ' <meter max="3" value="' +
@@ -620,12 +781,27 @@ function frame(now: number) {
         a.wear +
         '"></meter>';
       ui.querySelector("aside")!.textContent =
-        level === 1
-          ? Math.ceil(30 - time) + " s"
-          : cuts +
-            " / " +
-            goals[level] +
-            (level === 9 ? " · " + Math.ceil(180 - time) + " s" : "");
+        mode === "practice"
+          ? Math.floor(time) +
+            " s · ↑ " +
+            Math.round(a.p.y) +
+            " m · ↻ " +
+            a.turns
+          : mode === "rings"
+            ? Math.ceil(60 - time) +
+              " s · ◎ " +
+              run.score +
+              " · " +
+              (run.next.x > a.p.x ? "→" : "←") +
+              " " +
+              Math.ceil(a.p.distanceTo(run.next)) +
+              " m"
+            : level === 1
+              ? Math.ceil(30 - time) + " s"
+              : cuts +
+                " / " +
+                goals[level] +
+                (level === 9 ? " · " + Math.ceil(180 - time) + " s" : "");
       const msg = ui.querySelector("strong")!;
       const dodge = level === 7 && birdPos(time + 0.55).distanceTo(a.p) < 6;
       msg.hidden = !dodge && !freeze && !hit && !a.strain && !a.stalled;
@@ -652,6 +828,8 @@ function frame(now: number) {
     view,
     orbit,
     save.design || 0,
+    daylight(),
+    mode === "rings" && kites.length ? run.next : undefined,
   );
   requestAnimationFrame(frame);
 }

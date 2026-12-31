@@ -21,3 +21,13 @@ The simulation uses tuned gameplay coefficients, a 120 Hz timestep, 32 line segm
 Hold Q / E or the two curved arrows to spin counterclockwise / clockwise. A turn trades lift for rotation. Assisted steering finds the nearest upright heading after release. The wind gauge reports current conditions. Watch for a bird warning before its predicted crossing on level 7.
 
 Press V or tap the camera magnification to cycle from the rooftop to a chase camera and a continuous 360° orbit around the kite. Escape pauses. The rotating view is intended for watching your kite, so switch to the rooftop for lining up a duel.
+
+## Arcade
+
+Choose the sky (day, sunset or lantern night) and wind (gentle, crosswind or gusts) separately. Arcade results do not unlock campaign stages.
+
+- Free flight has no timer. Pause and finish to see your peak altitude and completed spins.
+- Ring rush lasts 60 seconds. Aim the kite at each gold ring and use the distance indicator to judge depth. Start near 36 m of line. Each ring earns five coins up to 100 per run.
+- Quick duel ends on the first cut. A win earns 25 coins.
+
+Run `node arcade-check.mjs` with the production preview running to exercise all three modes.

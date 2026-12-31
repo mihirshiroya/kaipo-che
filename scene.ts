@@ -178,6 +178,32 @@ hazard.position.set(6, 0, -22);
 const bird = group();
 for (const s of [-1, 1])
   solid(bird, ink, s * 0.53, 0, 0, 1.2, 0.11, 0.43).rotation.z = s * 0.35;
+const gate = group();
+for (const [r, t, c] of [
+  [3.7, 0.15, 0xffb619],
+  [3.94, 0.048, 0xfff5be],
+  [3.46, 0.054, 0xffeb8c],
+]) {
+  gate.add(
+    new T.Mesh(
+      new T.TorusGeometry(r, t, 8, 56),
+      new T.MeshBasicMaterial({ color: c }),
+    ),
+  );
+}
+for (let j = 0; j < 8; j++) {
+  const mark = new T.Mesh(
+    new T.OctahedronGeometry(0.34),
+    new T.MeshBasicMaterial({ color: 0xfffadb }),
+  );
+  mark.position.set(
+    3.71 * Math.cos(j * 0.7854),
+    3.71 * Math.sin(j * 0.7854),
+    0,
+  );
+  gate.add(mark);
+}
+scene.add(gate);
 export function draw(
   ks: Kite[],
   t: number,
@@ -186,13 +212,20 @@ export function draw(
   view = 0,
   orbit = 0,
   design = 0,
+  daylight = level,
+  target?: T.Vector3,
 ) {
   const play = ks.length > 0,
-    night = level === 8 && play;
+    night = daylight === 8 && play;
+  gate.visible = !!target;
+  if (target) {
+    gate.position.copy(target);
+    gate.rotation.set(0.61, 0, t * 0.41);
+  }
   flags.visible = !play;
   district(t, night);
   ambient.intensity = night ? 0.68 : 1.42;
-  sun.color.set(level >= 5 && play ? 0xff996a : 0xffe4b9);
+  sun.color.set(daylight >= 5 && play ? 0xff996a : 0xffe4b9);
   sun.position.set(9, 6, 4);
   ambient.color.set(night ? 0x99bfff : 0xdaecff);
   ambient.groundColor.set(0xe1a28b);
@@ -289,6 +322,6 @@ export function draw(
     }
     line.frustumCulled = false;
   });
-  weather(t, play ? level : 0, cam);
+  weather(t, play ? daylight : 0, cam);
   renderer.render(scene, cam);
 }
