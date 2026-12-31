@@ -214,6 +214,7 @@ export function draw(
   design = 0,
   daylight = level,
   target?: T.Vector3,
+  reduced = false,
 ) {
   const play = ks.length > 0,
     night = daylight === 8 && play;
@@ -242,7 +243,7 @@ export function draw(
   cam.rotation.y = play ? -Math.atan2(p.x, 2 - p.z) * 0.8 : 0;
   const fallen = ks.find((k) => k.dead);
   cam.zoom = 1;
-  if (fallen) {
+  if (fallen && !reduced) {
     const weight = Math.sin(Math.min(1, fallen.dead / 1.65) * Math.PI);
     cam.rotation.x +=
       (Math.atan2(fallen.p.y, 2 - fallen.p.z) - cam.rotation.x) * weight;

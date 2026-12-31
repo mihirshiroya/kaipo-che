@@ -190,3 +190,19 @@ test("replay is bounded and independent of live kite movements", () => {
   assert.ok(snap.p.y > 0 && snap.line.at(-1)!.y > 0);
   assert.equal(rec.frames[0].t, 2);
 });
+import { filtered, tiltInput, savedProgress } from "./controls";
+test("old progress retains earned stars, kit and coins", () => {
+  const s = savedProgress('{"stars":[3,2],"owned":[0,1,2],"coins":50}');
+  assert.equal(s.coins, 50);
+  assert.equal(s.stars.length, 10);
+  assert.deepEqual(s.stars.slice(0, 3), [3, 2, 0]);
+  assert.ok(s.owned.includes(1));
+  assert.deepEqual(savedProgress("{corrupt"), {});
+});
+test("tilt crosses the orientation seam smoothly, filters input and honours the dead zone", () => {
+  assert.equal(tiltInput(-179, 179, 4, 1), 0);
+  assert.equal(tiltInput(40, 0, 4, 1), 1);
+  let s = 0;
+  for (let i = 0; i < 10; i++) s = filtered(s, 1, 0.28, false);
+  assert.ok(s > 0.95 && s < 1);
+});

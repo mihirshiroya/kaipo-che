@@ -37,3 +37,5 @@ Run `node arcade-check.mjs` with the production preview running to exercise all 
 Choose Play → Flight school for eight individual guided drills. Training uses assisted steering, includes touch controls and saves checkmarks separately. Choose Arcade → Quick duel to pick a rival. All eight opponents operate the same virtual control inputs as the player.
 
 Tap Replay after a match to review the last eight seconds. Drag the scrubber or toggle half speed. The replay uses local in-memory snapshots and never awards coins. Expand Match details to inspect peak tension, remaining line, timing, technique and recent contact events. The arcade screen also shows career results.
+
+Settings include a mirrored reel layout, tap-to-toggle versus hold, vibration, reduced camera motion, steering sensitivity, tilt dead zone, smoothing and stabilised response. Reduced motion disables orbit and automatic cut zoom. A standard gamepad can steer with the left stick, pull/release with RT/LT and spin with RB/LB. Browser input permissions vary.

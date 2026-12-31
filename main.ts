@@ -1,3 +1,4 @@
+import { filtered, tiltInput, savedProgress } from "./controls";
 import { Recording } from "./replay";
 import { lessons, Lesson, rivals, duelPilot } from "./school";
 import { fabrics } from "./patang";
@@ -7,7 +8,23 @@ import { Kite, dt, wind, contact, pilot, clamp, birdPos } from "./flight";
 import { draw, resize } from "./scene";
 import type { Vector3 } from "three";
 const ui = document.querySelector("main")!;
+let storageOK = true;
+function load() {
+  try {
+    return savedProgress(localStorage.getItem("pench"));
+  } catch {
+    storageOK = false;
+    return {};
+  }
+}
 const save = {
+  reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+  left: false,
+  vibration: true,
+  toggle: false,
+  stable: false,
+  zone: 4,
+  smoothing: 0.28,
   en: false,
   career: { wins: 0, losses: 0, cuts: 0, streak: 0 },
   lessons: [],
@@ -29,10 +46,15 @@ const save = {
   stars: Array(10).fill(0),
   volume: 0.55,
   voice: 0.8,
-  ...JSON.parse(localStorage.pench || "{}"),
+  ...load(),
+  version: 2,
 };
 function persist() {
-  localStorage.pench = JSON.stringify(save);
+  try {
+    localStorage.pench = JSON.stringify(save);
+  } catch {
+    storageOK = false;
+  }
 }
 const L = (gu: string, en: string) => (save.en ? en : gu);
 const names = [
@@ -109,6 +131,7 @@ function home() {
   ui.innerHTML =
     '<nav><span class="badge">🪙 ' +
     save.coins +
+    (!storageOK ? L(" · સાચવાશે નહીં", " · session only") : "") +
     "</span><div>" +
     btn("lang", L("EN", "ગુ")) +
     " " +
@@ -311,7 +334,11 @@ function settings() {
       btn("lang", L("English", "ગુજરાતી")) +
       btn(
         "classic",
-        save.classic ? L("ક્લાસિક", "Classic") : L("સરળ", "Assisted"),
+        save.stable
+          ? L("સ્થિર", "Stabilised")
+          : save.classic
+            ? L("ક્લાસિક", "Classic")
+            : L("સરળ", "Assisted"),
       ) +
       btn(
         "low",
@@ -319,13 +346,31 @@ function settings() {
           ? L("ઓછી ગુણવત્તા", "Low graphics")
           : L("ઉચ્ચ ગુણવત્તા", "High graphics"),
       ) +
-      ["sens", "volume", "voice"]
+      btn(
+        "left",
+        save.left ? L("ડાબોડી", "Left-handed") : L("જમણેરી", "Right-handed"),
+      ) +
+      btn(
+        "toggle",
+        save.toggle ? L("ટૅપ", "Tap to toggle") : L("દબાવો", "Hold controls"),
+      ) +
+      btn(
+        "reduced",
+        L("ઓછી ગતિ", "Reduce motion") + (save.reduced ? " ✓" : " ○"),
+      ) +
+      btn("vibration", L("કંપન", "Vibration") + (save.vibration ? " ✓" : " ○")) +
+      "<label>" +
+      L("ટિલ્ટ મર્યાદા", "Tilt dead zone") +
+      '<input type="range" min="0" max="12" id="zone" value="' +
+      save.zone +
+      '"></label>' +
+      ["sens", "volume", "voice", "smoothing"]
         .map(
           (key, i) =>
             "<label>" +
             L(
-              ["સંવેદનશીલતા", "અવાજ", "જયઘોષ"][i],
-              ["Sensitivity", "Effects", "Cheers"][i],
+              ["સંવેદનશીલતા", "અવાજ", "જયઘોષ", "સરળ હલનચલન"][i],
+              ["Sensitivity", "Effects", "Cheers", "Smoothing"][i],
             ) +
             '<input id="' +
             key +
@@ -446,12 +491,26 @@ let view = 0,
   orbit = 0;
 function cycleView() {
   if (!kites.length || paused) return;
-  view = (view + 1) % 3;
+  view = (view + 1) % (save.reduced ? 2 : 3);
   orbit = 0;
   el("view").textContent = ["1×", "2×", "360°"][view];
 }
 let swipe = 0,
   initialY = 0;
+let steering = 0,
+  latch = "",
+  sensorReady = false,
+  buffer = 0,
+  bufferCommand = "";
+function command(id: string) {
+  if (save.toggle && (id === "pull" || id === "release")) {
+    latch = latch === id ? "" : id;
+    return true;
+  }
+  buffer = 0.065;
+  bufferCommand = id;
+  return false;
+}
 let tilt = false,
   angle = 0,
   zero = 0,
@@ -466,8 +525,18 @@ window.addEventListener("deviceorientation", (e) => {
     innerWidth > innerHeight
       ? e.beta * (screen.orientation?.angle === 270 ? -1 : 1)
       : e.gamma || 0;
+  if (!sensorReady) {
+    zero = angle;
+    sensorReady = true;
+  }
+  if (tilt && el("tilt"))
+    el("tilt").textContent =
+      L("મધ્ય", "Centre") + " " + Math.round(angle - zero) + "°";
 });
 function reset() {
+  steering = 0;
+  latch = "";
+  buffer = 0;
   keys.clear();
   holds.clear();
   finger = -1;
@@ -488,6 +557,9 @@ window.onkeydown = (e) => {
   )
     e.preventDefault();
   if (!kites.length || paused) return;
+  if (e.code === "Space" || e.code === "KeyD") {
+    if (e.repeat || command(e.code === "Space" ? "pull" : "release")) return;
+  }
   keys.add(e.code);
   if (e.code === "KeyC") zero = angle;
 };
@@ -503,6 +575,7 @@ ui.onpointerdown = (e) => {
     target.id === "cw" ||
     target.id === "ccw"
   ) {
+    if (command(target.id)) return;
     holds.set(e.pointerId, target.id);
     return;
   }
@@ -517,7 +590,8 @@ window.onpointermove = (e) => {
     swipe = 0.23;
     initialY = e.clientY;
   }
-  if (e.pointerId === finger) drag = clamp((e.clientX - origin) / 75);
+  if (e.pointerId === finger)
+    drag = clamp(((e.clientX - origin) * save.sens) / 75);
 };
 window.onpointerup = window.onpointercancel = (e: PointerEvent) => {
   holds.delete(e.pointerId);
@@ -591,7 +665,7 @@ function spawn() {
 }
 function hud() {
   paused = false;
-  ui.className = "hud";
+  ui.className = save.left ? "hud left" : "hud";
   ui.innerHTML =
     '<nav><span class="badge instruments"><b id="windArrow">↑</b><span id="stats"></span></span><span class="badge" id="meters">' +
     L("તાણ", "Tension") +
@@ -817,7 +891,7 @@ ui.onclick = async (e) => {
     playing = false;
     return;
   }
-  if (id === "toggle") {
+  if (id === "toggle" && ui.className === "replay") {
     if (position >= record.frames.length - 1) position = 0;
     playing = !playing;
     return;
@@ -883,7 +957,15 @@ ui.onclick = async (e) => {
     shop();
     return;
   }
-  if (["classic", "low", "lang"].includes(id)) {
+  if (id === "classic") {
+    const next = save.classic ? 2 : save.stable ? 0 : 1;
+    save.classic = next === 1;
+    save.stable = next === 2;
+    persist();
+    settings();
+    return;
+  }
+  if (["low", "lang", "left", "reduced", "vibration", "toggle"].includes(id)) {
     save[id === "lang" ? "en" : id] = !save[id === "lang" ? "en" : id];
     persist();
     resize(save.low);
@@ -904,7 +986,15 @@ ui.onclick = async (e) => {
     } catch {
       tilt = false;
     }
-    if (el(id)) el(id).textContent = tilt ? "✓" : L("સ્પર્શ", "Touch");
+    zero = angle;
+    if (el(id))
+      el(id).textContent = tilt
+        ? L("ફોન સમતલ રાખો", "Hold level")
+        : L("સ્પર્શથી રમો", "Use touch");
+    setTimeout(() => {
+      if (tilt && !sensorReady && el("tilt"))
+        el("tilt").textContent = L("સ્પર્શથી રમો", "Use touch");
+    }, 1600);
   }
   const actions: Record<string, () => void> = {
     home,
@@ -948,20 +1038,35 @@ function step() {
     return end(false);
   }
   const a = kites[0],
-    w = breezeAt(time),
-    diff = angle - zero;
-  const steer =
+    w = breezeAt(time);
+  let pad: Gamepad | null | undefined;
+  try {
+    pad = navigator.getGamepads?.()[0];
+  } catch {
+    pad = null;
+  }
+  const axis = pad?.axes[0] || 0;
+  const raw =
     Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft")) ||
     drag ||
-    (tilt && Math.abs(diff) > 4
-      ? clamp((Math.sign(diff) * (Math.abs(diff) - 4) * save.sens) / 20)
-      : 0);
+    (Math.abs(axis) > 0.15 ? axis : 0) ||
+    (tilt ? tiltInput(angle, zero, save.zone, save.sens) : 0);
+  const steer = (steering = filtered(
+    steering,
+    raw,
+    save.smoothing,
+    save.stable,
+  ));
   swipe -= dt;
-  const h = [...holds.values()];
+  buffer -= dt;
+  const h = [...holds.values(), latch, buffer > 0 ? bufferCommand : ""];
   const action =
-    swipe > 0 || keys.has("Space") || h.includes("pull")
+    swipe > 0 ||
+    keys.has("Space") ||
+    h.includes("pull") ||
+    pad?.buttons[7]?.pressed
       ? 1
-      : keys.has("KeyD") || h.includes("release")
+      : keys.has("KeyD") || h.includes("release") || pad?.buttons[6]?.pressed
         ? -1
         : 0;
   if (action) {
@@ -969,13 +1074,13 @@ function step() {
     lastAction = action;
   }
   const turn =
-    Number(keys.has("KeyE") || h.includes("cw")) -
-    Number(keys.has("KeyQ") || h.includes("ccw"));
+    Number(pad?.buttons[5]?.pressed || keys.has("KeyE") || h.includes("cw")) -
+    Number(pad?.buttons[4]?.pressed || keys.has("KeyQ") || h.includes("ccw"));
   a.step(w, steer, action, mode !== "lesson" && save.classic, turn);
   run.peak = Math.max(run.peak, a.peak);
   run.turns = a.turns;
   if (mode === "rings" && run.check(a.p, time)) {
-    navigator.vibrate?.(18);
+    save.vibration && navigator.vibrate?.(18);
     const ding = audio.createOscillator(),
       amp = audio.createGain();
     ding.frequency.value = 640 + Math.min(8, run.streak) * 60;
@@ -997,7 +1102,7 @@ function step() {
     if (point) hit = point;
   }
   if (mode === "lesson" && lesson.tick(a, w, steer, !!hit)) return end(true);
-  if (hit && !previous) navigator.vibrate?.(24);
+  if (hit && !previous) save.vibration && navigator.vibrate?.(24);
   if (hit && Math.floor(time * 120) % (action ? 5 : 10) === 0) sound();
   if (level === 7 && a.p.distanceTo(birdPos(time)) < 2) {
     reason = L("પક્ષીને વાગ્યું", "Bird hit");
@@ -1017,7 +1122,7 @@ function step() {
     k.dead = 0.001;
     freeze = 1.65;
     sound(true);
-    navigator.vibrate?.(90);
+    save.vibration && navigator.vibrate?.(90);
     if (k === a) {
       lost++;
       reason =
@@ -1073,6 +1178,7 @@ function frame(now: number) {
       save.design,
       daylight(),
       snap.gate,
+      save.reduced,
     );
     then = now;
     requestAnimationFrame(frame);
@@ -1082,7 +1188,9 @@ function frame(now: number) {
   if (audio && !active) breeze.gain.value = 0;
   if (audio) gain.gain.value = active ? 0.025 * save.volume : 0;
   if (active) {
-    acc += Math.min(0.1, (now - then) / 1000) * (freeze > 1.38 ? 0.4 : 1);
+    acc +=
+      Math.min(0.1, (now - then) / 1000) *
+      (freeze > 1.38 && !save.reduced ? 0.4 : 1);
     while (acc >= dt && !paused) {
       step();
       acc -= dt;
@@ -1131,7 +1239,9 @@ function frame(now: number) {
       ]) {
         el(id).classList.toggle(
           "held",
-          Array.from(holds.values()).includes(id) || keys.has(key),
+          latch === id ||
+            Array.from(holds.values()).includes(id) ||
+            keys.has(key),
         );
       }
       ui.querySelector("aside")!.textContent =
@@ -1190,7 +1300,7 @@ function frame(now: number) {
   then = now;
   draw(
     kites,
-    kites.length ? time : now * 0.001,
+    kites.length ? time : save.reduced ? 0 : now * 0.001,
     level,
     hit,
     view,
@@ -1198,6 +1308,7 @@ function frame(now: number) {
     ui.className === "shop" ? preview : save.design,
     daylight(),
     mode === "rings" && kites.length ? run.next : undefined,
+    save.reduced,
   );
   requestAnimationFrame(frame);
 }

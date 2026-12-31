@@ -436,3 +436,11 @@ summary {
   min-width: 0;
   accent-color: #ffc41c;
 }
+.hud.left footer {
+  flex-direction: row-reverse;
+}
+button:focus-visible,
+select:focus-visible {
+  outline: 3px solid #00acde;
+  outline-offset: 3px;
+}

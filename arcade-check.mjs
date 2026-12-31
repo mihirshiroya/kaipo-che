@@ -31,6 +31,17 @@ try {
     page.evaluate((ids) => {
       for (const id of ids) document.getElementById(id).click();
     }, ids);
+  await click(
+    "settings",
+    "left",
+    "toggle",
+    "vibration",
+    "classic",
+    "classic",
+    "home",
+  );
+  const config = await page.evaluate(() => JSON.parse(localStorage.pench));
+  assert.ok(config.stable && config.left && config.toggle && !config.vibration);
   await click("lang", "arcade", "sky2", "wind1", "rings", "start");
   await page.waitForFunction(() =>
     document.querySelector("aside")?.textContent.includes("◎"),
