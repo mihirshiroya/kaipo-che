@@ -311,8 +311,8 @@ export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
       g.position.copy(k.p);
       g.scale.set(k.shape ? 2.35 : 1.82, 1.85, 1.9);
       g.rotation.set(
-        k.dead ? k.dead * 3 : 0.53 + 0.06 * Math.sin(6 * t),
-        0.16 * Math.sin(t * 3),
+        k.dead ? k.dead * 3 : 0.53 + k.pitch + 0.025 * Math.sin(6 * t),
+        k.bank,
         -k.heading + 0.07 * Math.sin(t * 5),
       );
       line.geometry.setFromPoints(k.line);

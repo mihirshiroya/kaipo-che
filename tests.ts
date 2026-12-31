@@ -39,7 +39,15 @@ for (let l = 2; l <= 10; l++)
       for (;;) {
         t += dt;
         const w = wind(t, l);
-        a.step(w, 0, e.some(Boolean) ? (l === 3 ? -1 : 1) : 0);
+        a.step(
+          w,
+          l === 7 && birdPos(t + 0.55).distanceTo(a.p) < 6
+            ? a.p.x > birdPos(t + 0.55).x
+              ? 1
+              : -1
+            : 0,
+          e.some(Boolean) ? (l === 3 ? -1 : 1) : 0,
+        );
         if (l === 7 && a.p.distanceTo(birdPos(t)) < 2) throw Error("bird " + t);
         if (
           l === 4 &&
@@ -83,4 +91,23 @@ test("excessive pulling snaps a taut line and cut kite drifts", () => {
   const pos = a.p.clone();
   for (let i = 0; i < 120; i++) a.step(wind(i * dt, 5), 0, 0);
   assert.ok(a.p.z < pos.z && a.p.y < pos.y && a.tension === 0);
+});
+for (const direction of [-1, 1])
+  test("full rotations recover upright " + direction, () => {
+    const k = new Kite();
+    for (let i = 0; i < 325; i++)
+      k.step(wind(i * dt, 1), 0, 0, false, direction);
+    assert.ok(k.turns >= 2 && k.heading * direction > Math.PI * 4);
+    for (let i = 325; i < 500; i++) k.step(wind(i * dt, 1), 0, 0);
+    assert.ok(Math.cos(k.heading) > 0.99 && k.p.y > 0 && k.strain < 1);
+  });
+test("wind fronts change smoothly, replay exactly and reverse crosswind", () => {
+  const xs = [];
+  for (let i = 1; i < 9000; i++) {
+    const v = wind(i * dt, 8);
+    assert.deepEqual(v, wind(i * dt, 8));
+    assert.ok(v.distanceTo(wind((i - 1) * dt, 8)) < 0.15);
+    xs.push(v.x);
+  }
+  assert.ok(Math.max(...xs) > 2 && Math.min(...xs) < -2);
 });

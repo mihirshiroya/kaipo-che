@@ -215,8 +215,8 @@ function intro() {
       objective() +
       "</p>" +
       L(
-        "ફોન નમાવો અથવા આંગળી ફેરવો. દોરી ભેગી થાય ત્યારે ખેંચ કે ઢીલ દબાવો.",
-        "Tilt or drag to steer. When lines touch, hold Pull or Release. Desktop: ← → / Space / D.",
+        "ફોન નમાવો અથવા આંગળી ફેરવો. દોરી ભેગી થાય ત્યારે ખેંચ કે ઢીલ દબાવો. ફેરવવા ↶ ↷ દબાવો.",
+        "Tilt or drag to steer. When lines touch, hold Pull or Release. ← → steer · Space pull · D release · Q / E spin.",
       ) +
       "<p>" +
       L("ફોન આડો રાખો", "Hold phone landscape") +
@@ -260,7 +260,12 @@ window.onkeyup = (e) => {
 ui.onpointerdown = (e) => {
   if (!kites.length || paused) return;
   const target = e.target as HTMLElement;
-  if (target.id === "pull" || target.id === "release") {
+  if (
+    target.id === "pull" ||
+    target.id === "release" ||
+    target.id === "cw" ||
+    target.id === "ccw"
+  ) {
     holds.set(e.pointerId, target.id);
     return;
   }
@@ -357,6 +362,10 @@ function hud() {
     btn("pause", "II") +
     "</div></nav><aside></aside><strong hidden></strong><footer>" +
     btn("release", L("ઢીલ", "Release")) +
+    '<div class="spin">' +
+    btn("ccw", "↶") +
+    btn("cw", "↷") +
+    "</div>" +
     btn("pull", L("ખેંચ", "Pull"), true) +
     "</footer>";
 }
@@ -496,7 +505,10 @@ function step() {
     used |= action > 0 ? 1 : 2;
     lastAction = action;
   }
-  a.step(w, steer, action, save.classic);
+  const turn =
+    Number(keys.has("KeyE") || h.includes("cw")) -
+    Number(keys.has("KeyQ") || h.includes("ccw"));
+  a.step(w, steer, action, save.classic, turn);
   const previous = hit;
   hit = undefined;
   for (let i = 1; i < kites.length; i++) {
@@ -557,7 +569,7 @@ function frame(now: number) {
     }
     if (!paused) {
       const a = kites[0],
-        w = wind(time + 2, level);
+        w = wind(time, level);
       pan.pan.value = clamp(a.p.x / 20);
       breeze.gain.value =
         save.volume *
@@ -594,15 +606,20 @@ function frame(now: number) {
             goals[level] +
             (level === 9 ? " · " + Math.ceil(180 - time) + " s" : "");
       const msg = ui.querySelector("strong")!;
-      msg.hidden = !freeze && !hit && !a.strain;
+      const dodge = level === 7 && birdPos(time + 0.55).distanceTo(a.p) < 6;
+      msg.hidden = !dodge && !freeze && !hit && !a.strain && !a.stalled;
       msg.textContent = freeze
         ? reason
-        : hit
-          ? L("પેંચ!", "Contact!") +
-            " " +
-            Math.floor(Math.max(...kites.slice(1).map((k) => k.wear)) * 100) +
-            "%"
-          : L("તાણ ઘટાડો", "Ease off");
+        : dodge
+          ? L("પક્ષી બચાવો!", "Bird ahead!")
+          : hit
+            ? L("પેંચ!", "Contact!") +
+              " " +
+              Math.floor(Math.max(...kites.slice(1).map((k) => k.wear)) * 100) +
+              "%"
+            : a.strain
+              ? L("તાણ ઘટાડો", "Ease off")
+              : L("લિફ્ટ ઓછી", "Stall");
     }
   }
   then = now;

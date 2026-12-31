@@ -236,3 +236,20 @@ body:not(.night)::before {
     radial-gradient(ellipse 10% 7% at 96% 23%, #fff8, transparent),
     radial-gradient(ellipse 24% 4% at 58% 53%, #fff7, transparent);
 }
+.spin {
+  display: flex;
+  gap: 0.65em;
+}
+.hud .spin button {
+  min-width: 0;
+  background: #132c4bd9;
+  color: #fff;
+  padding: 0;
+  width: 2.35em;
+  height: 2.35em;
+  border-radius: 50%;
+  font-family: Arial;
+}
+footer button:active {
+  filter: brightness(0.85);
+}

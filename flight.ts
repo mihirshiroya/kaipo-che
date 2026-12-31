@@ -1,14 +1,44 @@
 import { Vector3 as V } from "three";
 export const dt = 1 / 120,
   clamp = (x: number, a = -1, b = 1) => Math.max(a, Math.min(b, x));
+// Reproducible weather fronts with smooth, independent gusts and thermals.
+function gust(t: number, seed: number) {
+  const i = Math.floor(t),
+    d = t - i;
+  const sample = (j: number) => {
+    let x = Math.imul(j + seed, 0x45d9f3b);
+    x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+    return ((x ^ (x >>> 16)) | 0) / 2147483648;
+  };
+  return sample(i) + (sample(i + 1) - sample(i)) * d * d * (3 - 2 * d);
+}
 export function wind(t: number, level: number) {
   const g = level >= 5 ? 1.9 : 0.85;
+  const front = gust(t * 0.11, level + 42);
+  const pulse = gust(t * 0.48, level + 8);
+  const shear = gust(t * 1.7, level + 70);
+  const speed =
+    8 +
+    g *
+      (0.74 * Math.sin(0.87 * t) +
+        0.48 * Math.cos(1.43 * t) +
+        0.43 * front +
+        0.48 * pulse +
+        0.12 * shear);
+  const yaw =
+    g *
+    (0.13 * Math.sin(0.73 * t) +
+      0.084 * Math.sin(1.79 * t) +
+      0.138 * gust(t * 0.19, level + 200));
   return new V(
-    g * (Math.sin(t * 0.73) + 0.55 * Math.sin(1.79 * t)),
-    0.23 * Math.sin(t),
-    -8 - g * (Math.sin(0.87 * t) + 0.61 * Math.cos(1.43 * t)),
+    speed * Math.sin(yaw),
+    0.23 * Math.sin(t) + g * (0.45 * gust(t * 0.32, level + 102) + 0.1 * shear),
+    -speed * Math.cos(yaw),
   );
 }
+export const tau = Math.PI * 2;
+export const wrap = (theta: number) =>
+  Math.atan2(Math.sin(theta), Math.cos(theta));
 const n = 32;
 export class Kite {
   anchor: V;
@@ -20,6 +50,13 @@ export class Kite {
   tension = 0;
   heading = 0;
   spin = 0;
+  turns = 0;
+  private travel = 0;
+  bank = 0;
+  pitch = 0;
+  airspeed = 0;
+  peak = 0;
+  stalled = false;
   speed = 0;
   wear = 0;
   damage = new Float32Array(n + 1);
@@ -38,11 +75,13 @@ export class Kite {
     );
     this.old = this.line.map((p) => p.clone());
   }
-  step(w: V, steer: number, action: number, classic = false) {
+  step(w: V, steer: number, action: number, classic = false, turn = 0) {
     const air = w
       .clone()
       .multiplyScalar(1 + 0.005 * this.p.y)
       .sub(this.v);
+    this.airspeed = air.length();
+    this.peak = Math.max(this.peak, this.p.y);
     if (this.dead) {
       this.dead += dt;
       this.v.lerp(
@@ -68,19 +107,41 @@ export class Kite {
     );
     this.speed = (before - this.length) / dt;
     const slack = action < 0 || this.tension < 0.3;
-    this.spin +=
-      dt *
-      (classic && slack
-        ? 8 * (steer || 0.6) - 2 * this.spin
-        : classic
-          ? -6 * this.spin
-          : 48 * (steer * 1.1 - this.heading) - 11 * this.spin);
+    // Torque from steering, slack and the bridle. Stay unwrapped through
+    // successive rotations and take the short path when assist recovers.
+    const torque = turn
+      ? (turn * (slack ? 6.4 : 5.2) - this.spin) * 8
+      : classic
+        ? slack
+          ? 8 * (steer || 0.6) - 2 * this.spin
+          : steer * 4 - 6 * this.spin
+        : 48 * wrap(steer * 1.1 - this.heading) - 11 * this.spin;
+    this.spin += torque * dt;
     this.heading += this.spin * dt;
+    if (this.spin * this.travel < 0) this.travel = 0;
+    this.travel += this.spin * dt;
+    if (Math.abs(this.travel) >= tau) {
+      this.travel -= Math.sign(this.travel) * tau;
+      this.turns++;
+    }
+    const incidence = wrap(this.heading);
+    const bankTarget = clamp(
+      this.spin * 0.09 + Math.atan2(air.x, -air.z) * 0.52,
+      -0.8,
+      0.8,
+    );
+    this.bank += (bankTarget - this.bank) * dt * 7;
+    this.pitch +=
+      (clamp((this.airspeed - 8) * 0.035 + this.speed * 0.012, -0.25, 0.29) -
+        this.pitch) *
+      dt *
+      5;
     const alpha = clamp(
       0.19 + 0.004 * this.speed + 0.035 * Math.abs(this.spin),
       0.05,
       1,
     );
+    this.stalled = alpha > 0.32 || this.airspeed < 3;
     const lift =
       Math.min(2 * Math.PI * alpha, 1.15) *
       Math.exp(-3 * Math.max(0, alpha - 0.32));
@@ -88,7 +149,15 @@ export class Kite {
       (0.5 * 1.225 * air.lengthSq() * 0.32) / (this.shape ? 0.18 : 0.21);
     const force = air.normalize().multiplyScalar(pressure * (1 + alpha));
     force.y +=
-      pressure * lift * Math.cos(this.heading * (classic ? 1 : 0.35)) - 9.81;
+      pressure *
+        lift *
+        Math.cos(
+          incidence *
+            (classic || turn
+              ? 1
+              : 0.35 + 0.65 * clamp(Math.abs(incidence) - 1.2, 0, 1)),
+        ) -
+      9.81;
     force.x += pressure * 0.85 * Math.sin(this.heading) * (slack ? 0.46 : 1);
     this.v.addScaledVector(force, dt).multiplyScalar(0.992);
     this.p.addScaledVector(this.v, dt);
@@ -107,12 +176,13 @@ export class Kite {
     this.rope(w);
   }
   rope(w: V) {
-    const temp = new V();
+    const temp = new V(),
+      velocity = new V();
     for (let i = 1; i < n; i++) {
       const p = this.line[i],
         o = this.old[i];
       temp.copy(p);
-      p.addScaledVector(temp.clone().sub(o), 0.974).addScaledVector(
+      p.addScaledVector(velocity.subVectors(p, o), 0.974).addScaledVector(
         w,
         dt * dt * 0.45,
       );

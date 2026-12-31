@@ -8,7 +8,7 @@ Use Node 24 and npm. Run `npm ci`, then `npm run dev`. For offline play, run `np
 
 ## Play
 
-Select a level and launch in landscape. Use the arrows, drag or enable tilt. C or ◎ recentres. In Classic mode release to spin, then tighten to follow your heading. Hold Space or swipe down to pull, D to pay out. Touch controls support simultaneous steering and reel input. The wind reading anticipates gusts by two seconds. Watch tension and avoid sustained pulls. When strings touch, reel to abrade the other line. Level 3 requires a release finish. The coin shop trades weight, sharpness and durability.
+Select a level and launch in landscape. Use the arrows, drag or enable tilt. C or ◎ recentres. In Classic mode release to spin, then tighten to follow your heading. Hold Space or swipe down to pull, D to pay out. Touch controls support simultaneous steering and reel input. Watch tension and avoid sustained pulls. When strings touch, reel to abrade the other line. Level 3 requires a release finish. The coin shop trades weight, sharpness and durability.
 
 ## Validation
 
@@ -17,3 +17,5 @@ Select a level and launch in landscape. Use the arrows, drag or enable tilt. C o
 - With the production preview running on port 4173, `node check.mjs` uses /usr/bin/chromium to check launch and offline restart.
 
 The simulation uses tuned gameplay coefficients, a 120 Hz timestep, 32 line segments and a 1.2 world-unit contact tolerance. Physical phone sensor latency, frame rate, native language review and human difficulty testing remain open. Art is procedural and levels share a skyline. There are no recorded festival voices or multiplayer services.
+
+Hold Q / E or the two curved arrows to spin counterclockwise / clockwise. A turn trades lift for rotation. Assisted steering finds the nearest upright heading after release. The wind gauge reports current conditions. Watch for a bird warning before its predicted crossing on level 7.
