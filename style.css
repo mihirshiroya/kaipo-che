@@ -450,3 +450,32 @@ select:focus-visible {
   bottom: 26%;
   font-size: 0.88em;
 }
+.hud aside {
+  top: calc(2vh + 3.35em);
+  left: 3vw;
+  max-width: 38vw;
+  font-size: 0.82em;
+  text-align: left;
+}
+.hud #forecast {
+  top: calc(2vh + 6.1em);
+  font-size: 0.82em;
+}
+@media (max-height: 520px) {
+  .hud aside,
+  .hud #forecast {
+    font-size: 11px;
+  }
+}
+@media (orientation: portrait) {
+  .hud aside {
+    top: 13vh;
+    max-width: 84vw;
+  }
+  .hud #forecast {
+    top: 21vh;
+  }
+}
+.hud.drill #forecast {
+  display: none;
+}

@@ -1,3 +1,4 @@
+import { arenas } from "./arenas";
 import { pennant } from "./pennant";
 import { firki } from "./firki";
 import { terrace } from "./terrace";
@@ -55,19 +56,20 @@ const ink = 0x25354b,
   cream = 0xffe6bb,
   gold = 0xffb20c,
   red = 0xe02721;
+const skyline = group();
 for (let i = 0; i < 84; i++) {
   const x = rand() * 150 - 75,
     z = -15 - rand() * 82,
     y = rand() * 10 - 7;
   const c = [0xd67854, 0xffce86, 0x70b4b4, 0xf7aa84, 0xffe1be, 0xb76d61][i % 6];
-  solid(town, c, x, y - 12, z, 8, 24, 7);
-  solid(town, cream, x, y, z, 8.4, 0.27, 7.4);
-  solid(town, c, x, y + 0.44, z + 3.4, 8, 0.78, 0.24);
+  solid(skyline, c, x, y - 12, z, 8, 24, 7);
+  solid(skyline, cream, x, y, z, 8.4, 0.27, 7.4);
+  solid(skyline, c, x, y + 0.44, z + 3.4, 8, 0.78, 0.24);
   if (i % 2) {
-    solid(town, ink, x + 1, y + 1, z, 1.5, 2, 1.5, true);
+    solid(skyline, ink, x + 1, y + 1, z, 1.5, 2, 1.5, true);
     for (let j = 0; j < 3; j++)
       solid(
-        town,
+        skyline,
         0x495362,
         x + 1,
         y + 0.35 + j * 0.6,
@@ -78,13 +80,32 @@ for (let i = 0; i < 84; i++) {
         true,
       );
   }
-  if (i % 3 === 0) solid(town, ink, x - 2, y + 2, z, 0.06, 5, 0.06);
+  if (i % 3 === 0) solid(skyline, ink, x - 2, y + 2, z, 0.06, 5, 0.06);
   for (let j = -1; j <= 1; j++)
     for (let f = 0; f < 3; f++) {
-      solid(town, ink, x + j * 2.4, y - 1.6 - f * 3, z + 3.51, 1.25, 1.6, 0.1);
-      solid(town, c, x + j * 2.4, y - 0.72 - f * 3, z + 3.78, 1.65, 0.15, 0.72);
+      solid(
+        skyline,
+        ink,
+        x + j * 2.4,
+        y - 1.6 - f * 3,
+        z + 3.51,
+        1.25,
+        1.6,
+        0.1,
+      );
+      solid(
+        skyline,
+        c,
+        x + j * 2.4,
+        y - 0.72 - f * 3,
+        z + 3.78,
+        1.65,
+        0.15,
+        0.72,
+      );
     }
 }
+batch(skyline);
 solid(town, 0xce7850, 0, -2.1, -1, 28, 1, 12);
 solid(town, 0xb4583b, 0, -1.25, -6, 28, 0.88, 0.42);
 solid(town, 0xffc079, 0, -0.78, -6, 28, 0.13, 0.55);
@@ -205,6 +226,7 @@ for (let j = 0; j < 8; j++) {
   gate.add(mark);
 }
 scene.add(gate);
+const locationScene = arenas(scene);
 const windsocks = [
   pennant(scene, -16, 7.2, -24, 0xf7491a),
   pennant(scene, 15.7, 7.1, -25, 0xffad19),
@@ -234,8 +256,14 @@ export function draw(
   }
   flags.visible = !play;
   const motion = reduced ? 0 : t;
-  district(motion, night);
-  windsocks.forEach((w) => w(motion, forecast));
+  const arena = play ? level : 0;
+  const riverside = arena === 5 || arena === 7;
+  locationScene(arena, motion);
+  skyline.visible = arena !== 7;
+  skyline.position.z = arena === 5 ? -62 : 0;
+  skyline.position.y = arena === 4 ? 1.3 : 0;
+  district(motion, night, riverside);
+  windsocks.forEach((w) => w(motion, forecast, !riverside));
   ambient.intensity = night ? 0.68 : 1.42;
   sun.color.set(daylight >= 5 && play ? 0xff996a : 0xffe4b9);
   sun.position.set(9, 6, 4);
@@ -252,8 +280,14 @@ export function draw(
     : new V();
   cam.position.set(0, 0, play ? 2 : 0);
   cam.rotation.order = "YXZ";
-  cam.rotation.x = play ? Math.atan2(p.y, 2 - p.z) * 0.67 : 0.185;
+  cam.rotation.x = play
+    ? Math.atan2(p.y, 2 - p.z) * (riverside ? 0.54 : 0.67)
+    : 0.185;
   cam.rotation.y = play ? -Math.atan2(p.x, 2 - p.z) * 0.8 : 0;
+  bird.children.forEach(
+    (wing, i) =>
+      (wing.rotation.z = (i ? 1 : -1) * (0.32 + 0.44 * Math.sin(motion * 9))),
+  );
   const fallen = ks.find((k) => k.dead);
   cam.zoom = 1;
   if (fallen && !reduced) {
@@ -298,9 +332,22 @@ export function draw(
   models.forEach((g, i) => {
     const k = ks[i],
       line = strings[i];
+    line.material.color.set(i ? (night ? 0x65dffa : ink) : 0xfffaf0);
     line.visible = g.visible = !!k || (!play && !i);
     if (!g.visible) return;
-    sails[i].animate(motion, k, i ? (design === i ? 0 : i) : design);
+    sails[i].animate(
+      motion,
+      k,
+      i
+        ? level === 10
+          ? design === 5
+            ? 4
+            : 5
+          : design === i
+            ? 0
+            : i
+        : design,
+    );
     if (k) {
       g.position.lerpVectors(k.previous, k.p, blend);
       g.scale.set(k.shape ? 2.7 : 2.18, 2.21, 2.28);

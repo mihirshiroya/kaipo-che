@@ -43,3 +43,5 @@ Settings include a mirrored reel layout, tap-to-toggle versus hold, vibration, r
 Flags and the +2 s cue anticipate changing air. Rooftop shelter, thermals and lee turbulence modify wind locally. Rubbing depends on crossing angle and relative sliding. Parallel lines moving together do not cut. A simultaneous wear cut reflies the point. Skip advances past the cut camera.
 
 Arcade also offers Survival (keep the same kite, spool and accumulated wear across waves), Time attack (three cuts in 45 seconds with relaunches) and Daily (a 60-second ring goal with fixed equipment, wind, route and daylight based on UTC date). Personal records are stored only on this device.
+
+Use `node arenas-check.mjs` with the production preview running for a graphics smoke test. This uses a clean, isolated Chromium context seeded with a completed older save so the test can reach the bridge, sailing boats, gardens, lanterns and boss court directly.

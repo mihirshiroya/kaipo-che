@@ -25,7 +25,9 @@ export function pennant(
   flag.frustumCulled = false;
   flag.position.set(x, y, z);
   scene.add(flag, pole);
-  return (time: number, wind: T.Vector3) => {
+  return (time: number, wind: T.Vector3, visible = true) => {
+    flag.visible = pole.visible = visible;
+    if (!visible) return;
     const w = localAir(wind, flag.position),
       v = w.length();
     const attr = flag.geometry.attributes.position;

@@ -731,6 +731,7 @@ function hud() {
     "</footer>" +
     '<div id="forecast"></div>';
   el("skip").hidden = true;
+  ui.classList.toggle("drill", mode === "lesson");
   el("view").title = L("કેમેરા", "Camera (V)");
   el("center").title = L("ફરી ગોઠવો", "Calibrate (C)");
   el("ccw").title = L("ડાબે ફેરવો", "Spin left (Q)");

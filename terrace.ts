@@ -204,7 +204,37 @@ export function terrace(scene: T.Scene) {
   );
   scene.add(lanterns);
   const matrix = new T.Matrix4();
-  return (t: number, night: boolean) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const c = canvas.getContext("2d")!;
+  const gradient = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, "#fff6aa");
+  gradient.addColorStop(0.23, "#ff852264");
+  gradient.addColorStop(1, "#ff6b0000");
+  c.fillStyle = gradient;
+  c.fillRect(0, 0, 64, 64);
+  const points = new T.BufferGeometry();
+  const centers = new T.BufferAttribute(
+    new Float32Array(3 * lanterns.count),
+    3,
+  );
+  points.setAttribute("position", centers);
+  const glow = new T.Points(
+    points,
+    new T.PointsMaterial({
+      size: 5,
+      map: new T.CanvasTexture(canvas),
+      depthWrite: false,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      fog: false,
+    }),
+  );
+  glow.frustumCulled = false;
+  scene.add(glow);
+  return (t: number, night: boolean, waterside: boolean) => {
+    wall.visible = light.visible = !waterside;
+    glow.visible = night;
     light.material.color.set(night ? 0xffb950 : metal);
     lanterns.visible = night;
     if (night) {
@@ -217,6 +247,16 @@ export function terrace(scene: T.Scene) {
             -44 - 13 * Math.cos(i),
           ),
         );
+      for (let i = 0; i < lanterns.count; i++) {
+        lanterns.getMatrixAt(i, matrix);
+        centers.setXYZ(
+          i,
+          matrix.elements[12],
+          matrix.elements[13],
+          matrix.elements[14],
+        );
+      }
+      centers.needsUpdate = true;
       lanterns.instanceMatrix.needsUpdate = true;
     }
   };
