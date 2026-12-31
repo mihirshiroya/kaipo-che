@@ -253,3 +253,16 @@ body:not(.night)::before {
 footer button:active {
   filter: brightness(0.85);
 }
+footer .spin {
+  flex: 1;
+  justify-content: space-between;
+  margin: 0 1vw;
+}
+@media (max-aspect-ratio: 5/4) {
+  footer .spin {
+    position: absolute;
+    bottom: 125%;
+    width: 100%;
+    margin: 0;
+  }
+}

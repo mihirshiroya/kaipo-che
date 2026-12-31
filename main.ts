@@ -216,7 +216,7 @@ function intro() {
       "</p>" +
       L(
         "ફોન નમાવો અથવા આંગળી ફેરવો. દોરી ભેગી થાય ત્યારે ખેંચ કે ઢીલ દબાવો. ફેરવવા ↶ ↷ દબાવો.",
-        "Tilt or drag to steer. When lines touch, hold Pull or Release. ← → steer · Space pull · D release · Q / E spin.",
+        "Tilt or drag to steer. When lines touch, hold Pull or Release. ← → steer · Space pull · D release · Q / E spin · V camera.",
       ) +
       "<p>" +
       L("ફોન આડો રાખો", "Hold phone landscape") +
@@ -224,6 +224,14 @@ function intro() {
       btn("tilt", L("ટિલ્ટ ચાલુ કરો", "Enable tilt")) +
       btn("start", L("ઉડાવો", "Launch"), true),
   );
+}
+let view = 0,
+  orbit = 0;
+function cycleView() {
+  if (!kites.length || paused) return;
+  view = (view + 1) % 3;
+  orbit = 0;
+  el("view").textContent = ["1×", "2×", "360°"][view];
 }
 let swipe = 0,
   initialY = 0;
@@ -251,6 +259,14 @@ function reset() {
   zero = angle;
 }
 window.onkeydown = (e) => {
+  if (e.code === "KeyV" && !e.repeat) cycleView();
+  if (e.code === "Escape" && kites.length && !paused) pause();
+  if (
+    kites.length &&
+    !paused &&
+    ["Space", "ArrowLeft", "ArrowRight"].includes(e.code)
+  )
+    e.preventDefault();
   keys.add(e.code);
   if (e.code === "KeyC") zero = angle;
 };
@@ -357,6 +373,8 @@ function hud() {
   ui.className = "hud";
   ui.innerHTML =
     '<nav><span class="badge" id="stats"></span><span class="badge" id="meters"></span><div>' +
+    btn("view", ["1×", "2×", "360°"][view]) +
+    " " +
     btn("center", "◎") +
     " " +
     btn("pause", "II") +
@@ -371,6 +389,7 @@ function hud() {
 }
 function start() {
   unlock();
+  view = 0;
   time = cuts = lost = used = 0;
   reason = "";
   spawn();
@@ -464,11 +483,13 @@ ui.onclick = async (e) => {
       level++;
       intro();
     },
+    view: cycleView,
     center: () => (zero = angle),
   };
   actions[id]?.();
 };
 function step() {
+  if (view === 2) orbit += dt * 0.48;
   if (freeze) {
     for (const k of kites) if (k.dead) k.step(wind(time, level), 0, 0);
     if ((freeze -= dt) <= 0) {
@@ -623,7 +644,15 @@ function frame(now: number) {
     }
   }
   then = now;
-  draw(kites, kites.length ? time : now * 0.001, level, hit);
+  draw(
+    kites,
+    kites.length ? time : now * 0.001,
+    level,
+    hit,
+    view,
+    orbit,
+    save.design || 0,
+  );
   requestAnimationFrame(frame);
 }
 window.onresize = () => resize(save.low);

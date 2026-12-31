@@ -1,3 +1,5 @@
+import { firki } from "./firki";
+import { terrace } from "./terrace";
 import { atmosphere } from "./atmosphere";
 import { patang } from "./patang";
 import { birdPos } from "./flight";
@@ -83,17 +85,16 @@ for (let i = 0; i < 84; i++) {
     }
 }
 solid(town, 0xce7850, 0, -2.1, -1, 28, 1, 12);
-solid(town, 0xc85b3c, 0, -1.25, -6, 28, 0.88, 0.42);
+solid(town, 0xb4583b, 0, -1.25, -6, 28, 0.88, 0.42);
 solid(town, 0xffc079, 0, -0.78, -6, 28, 0.13, 0.55);
+for (let i = -12; i <= 12; i++) {
+  solid(town, i % 2 ? 0xe8975a : 0xf3a767, i, -0.78, -6, 0.99, 0.16, 0.56);
+  solid(town, 0x773c32, i, -0.92, -6, 0.995, 0.09, 0.48);
+  solid(town, i % 3 ? 0xad583a : 0xc46742, i, -1.28, -6, 0.97, 0.58, 0.438);
+}
 const flags = group();
 for (const x of [-6, 6]) {
   solid(flags, ink, x, 2, -6, 0.055, 7, 0.055);
-  for (let j = 0; j < 3; j++) {
-    const a = x + j * 0.6;
-    solid(town, [red, gold, 0x288587][j], a, -0.09, -5, 0.4, 1, 0.26);
-    solid(town, 0xa65b36, a, 0.6, -5, 0.33, 0.4, 0.34, true);
-    solid(town, ink, a, 0.8, -5, 0.38, 0.16, 0.36, true);
-  }
 }
 for (let i = 0; i < 48; i++) {
   const x = i / 4 - 6,
@@ -168,54 +169,8 @@ const models = sails.map((s) => s.frame);
 scene.add(...models);
 const strings = models.map((_, i) => thread(scene, i ? ink : 0xfffaf0));
 const spark = solid(scene, red, 0, 0, 0, 0.48, 0.43, 0.48, true);
-const reel = group(cam);
-for (const [x, w, h, c] of [
-  [0, 0.62, 0.04, 0x753318],
-  [0, 0.32, 0.18, red],
-  [-0.17, 0.025, 0.27, gold],
-  [0.17, 0.025, 0.27, gold],
-]) {
-  solid(reel, c, x, 0, 0, h, w, h, true).rotation.z = Math.PI / 2;
-}
-for (let i = 0; i < 8; i++)
-  solid(
-    reel,
-    cream,
-    i * 0.04 - 0.14,
-    0,
-    0,
-    0.182,
-    0.006,
-    0.182,
-    true,
-  ).rotation.z = Math.PI / 2;
-for (const s of [-1, 1]) {
-  solid(
-    cam,
-    0xad5433,
-    s * 0.31,
-    -0.45,
-    -0.82,
-    0.13,
-    0.29,
-    0.14,
-    true,
-  ).rotation.z = s * 0.4;
-  for (let j = 0; j < 4; j++)
-    solid(
-      cam,
-      0xd88352,
-      s * (0.22 + j * 0.022),
-      -0.33,
-      -0.82,
-      0.026,
-      0.09,
-      0.072,
-      true,
-    );
-}
-reel.position.set(0, -0.315, -0.82);
-reel.rotation.z = 0.08;
+const reel = firki(cam);
+const district = terrace(scene);
 const hazard = group();
 solid(hazard, ink, 0, 0, 0, 0.16, 37, 0.16);
 for (let i = 0; i < 3; i++) solid(hazard, ink, 0, 18 - i, 0, 3, 0.12, 0.13);
@@ -223,10 +178,19 @@ hazard.position.set(6, 0, -22);
 const bird = group();
 for (const s of [-1, 1])
   solid(bird, ink, s * 0.53, 0, 0, 1.2, 0.11, 0.43).rotation.z = s * 0.35;
-export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
+export function draw(
+  ks: Kite[],
+  t: number,
+  level: number,
+  hit?: T.Vector3,
+  view = 0,
+  orbit = 0,
+  design = 0,
+) {
   const play = ks.length > 0,
     night = level === 8 && play;
   flags.visible = !play;
+  district(t, night);
   ambient.intensity = night ? 0.68 : 1.42;
   sun.color.set(level >= 5 && play ? 0xff996a : 0xffe4b9);
   sun.position.set(9, 6, 4);
@@ -234,7 +198,7 @@ export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
   ambient.groundColor.set(0xe1a28b);
   sun.intensity = night ? 0.29 : 2.55;
   scene.fog!.color.set(night ? 0x394165 : 0xffdab0);
-  cam.children.forEach((o) => (o.visible = play));
+  cam.children.forEach((o) => (o.visible = play && !view));
   hazard.visible = play && level === 4;
   bird.visible = play && level === 7;
   bird.position.copy(birdPos(t));
@@ -253,8 +217,24 @@ export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
       (-Math.atan2(fallen.p.x, 2 - fallen.p.z) - cam.rotation.y) * weight;
     cam.zoom += weight * 0.9;
   }
+  if (play) reel(ks[0], t);
+  if (play && view) {
+    const focus = fallen || ks[0];
+    const phi = view === 1 ? 0 : orbit;
+    const radius = view === 1 ? 12 : 9;
+    cam.position
+      .copy(focus.p)
+      .add(
+        new V(
+          radius * Math.sin(phi),
+          view === 1 ? -2 : 2.9,
+          radius * Math.cos(phi),
+        ),
+      );
+    cam.lookAt(focus.p);
+    cam.zoom = 1;
+  }
   cam.updateProjectionMatrix();
-  reel.rotation.x = (ks[0]?.length || 0) * 6;
   spark.visible = !!hit && !ks.some((k) => k.dead);
   spark.scale.setScalar(
     0.27 + ks.reduce((v, k) => Math.max(k.wear, v), 0) * 0.63,
@@ -274,10 +254,10 @@ export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
       line = strings[i];
     line.visible = g.visible = !!k || (!play && !i);
     if (!g.visible) return;
-    sails[i].animate(t, k);
+    sails[i].animate(t, k, i || design);
     if (k) {
       g.position.copy(k.p);
-      g.scale.set(k.shape ? 2.35 : 1.82, 1.85, 1.9);
+      g.scale.set(k.shape ? 2.7 : 2.18, 2.21, 2.28);
       g.rotation.set(
         k.dead ? k.dead * 3 : 0.53 + k.pitch + 0.025 * Math.sin(6 * t),
         k.bank,

@@ -19,3 +19,5 @@ Select a level and launch in landscape. Use the arrows, drag or enable tilt. C o
 The simulation uses tuned gameplay coefficients, a 120 Hz timestep, 32 line segments and a 1.2 world-unit contact tolerance. Physical phone sensor latency, frame rate, native language review and human difficulty testing remain open. Art is procedural and levels share a skyline. There are no recorded festival voices or multiplayer services.
 
 Hold Q / E or the two curved arrows to spin counterclockwise / clockwise. A turn trades lift for rotation. Assisted steering finds the nearest upright heading after release. The wind gauge reports current conditions. Watch for a bird warning before its predicted crossing on level 7.
+
+Press V or tap the camera magnification to cycle from the rooftop to a chase camera and a continuous 360° orbit around the kite. Escape pauses. The rotating view is intended for watching your kite, so switch to the rooftop for lining up a duel.
