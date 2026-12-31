@@ -1,0 +1,19 @@
+# પેંચ • Pench
+
+A single-player Uttarayan kite fighting game for WebGL 2 browsers. Gujarati is the default. Choose EN on the home screen to switch. Coins, equipment, stars and settings are stored locally for each browser and origin.
+
+## Run
+
+Use Node 24 and npm. Run `npm ci`, then `npm run dev`. For offline play, run `npm run build` and serve the contents of dist at the site root over HTTPS or use `npm run preview` locally. Complete one online load before disconnecting. Tilt and speech support vary by browser. The cheer uses a system Gujarati voice when available.
+
+## Play
+
+Select a level and launch in landscape. Use the arrows, drag or enable tilt. C or ◎ recentres. In Classic mode release to spin, then tighten to follow your heading. Hold Space or swipe down to pull, D to pay out. Touch controls support simultaneous steering and reel input. The wind reading anticipates gusts by two seconds. Watch tension and avoid sustained pulls. When strings touch, reel to abrade the other line. Level 3 requires a release finish. The coin shop trades weight, sharpness and durability.
+
+## Validation
+
+- `npm test` runs fixed-step flight, wear, depth, cut and campaign simulations. The campaign tests use an automated controller with immediate reactions and exercise physics conditions independently from the UI.
+- `npm run build` checks types and generates a versioned service worker.
+- With the production preview running on port 4173, `node check.mjs` uses /usr/bin/chromium to check launch and offline restart.
+
+The simulation uses tuned gameplay coefficients, a 120 Hz timestep, 32 line segments and a 1.2 world-unit contact tolerance. Physical phone sensor latency, frame rate, native language review and human difficulty testing remain open. Art is procedural and levels share a skyline. There are no recorded festival voices or multiplayer services.

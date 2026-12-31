@@ -1,3 +1,4 @@
+import { birdPos } from "./flight";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Kite, wind } from "./flight";
@@ -107,21 +108,25 @@ for (let i = 0; i < 48; i++) {
     0.025,
   ).rotation.z = x * 0.05;
 }
-town.updateMatrixWorld();
-const geo = mergeGeometries(
-  town.children.map((o) => {
-    const m = o as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
-    const g = m.geometry.toNonIndexed().applyMatrix4(o.matrixWorld);
-    const colors = new Float32Array(g.attributes.position.count * 3);
-    for (let i = 0; i < colors.length; i += 3)
-      m.material.color.toArray(colors, i);
-    g.setAttribute("color", new T.BufferAttribute(colors, 3));
-    return g;
-  }),
-);
-scene.remove(town);
-town.clear();
-scene.add(new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true })));
+function batch(town: T.Group) {
+  town.updateMatrixWorld();
+  const geo = mergeGeometries(
+    town.children.map((o) => {
+      const m = o as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
+      const g = m.geometry.toNonIndexed().applyMatrix4(o.matrixWorld);
+      const colors = new Float32Array(g.attributes.position.count * 3);
+      for (let i = 0; i < colors.length; i += 3)
+        m.material.color.toArray(colors, i);
+      g.setAttribute("color", new T.BufferAttribute(colors, 3));
+      return g;
+    }),
+  );
+
+  town.clear();
+  town.add(new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true })));
+}
+batch(town);
+batch(flags);
 function thread(g: T.Object3D, color: number) {
   const l = new T.Line(
     new T.BufferGeometry(),
@@ -257,9 +262,6 @@ hazard.position.set(6, 0, -22);
 const bird = group();
 for (const s of [-1, 1])
   solid(bird, ink, s * 0.53, 0, 0, 1.2, 0.11, 0.43).rotation.z = s * 0.35;
-export function birdPos(t: number) {
-  return new V(Math.sin(t * 0.66) * 17, 22 + Math.sin(t * 2), -27);
-}
 export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
   const play = ks.length > 0,
     night = level === 8 && play;
@@ -276,14 +278,29 @@ export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
   cam.rotation.order = "YXZ";
   cam.rotation.x = play ? Math.atan2(p.y, 2 - p.z) * 0.67 : 0.185;
   cam.rotation.y = play ? -Math.atan2(p.x, 2 - p.z) * 0.8 : 0;
-  cam.zoom = ks.some((k) => k.dead) ? 1.14 : 1;
+  const fallen = ks.find((k) => k.dead);
+  cam.zoom = 1;
+  if (fallen) {
+    const weight = Math.sin(Math.min(1, fallen.dead / 1.65) * Math.PI);
+    cam.rotation.x +=
+      (Math.atan2(fallen.p.y, 2 - fallen.p.z) - cam.rotation.x) * weight;
+    cam.rotation.y +=
+      (-Math.atan2(fallen.p.x, 2 - fallen.p.z) - cam.rotation.y) * weight;
+    cam.zoom += weight * 0.9;
+  }
   cam.updateProjectionMatrix();
-  reel.rotation.x += 0.04 * (ks[0]?.speed || 0);
-  spark.visible = !!hit;
+  reel.rotation.x = (ks[0]?.length || 0) * 6;
+  spark.visible = !!hit && !ks.some((k) => k.dead);
+  spark.scale.setScalar(
+    0.27 + ks.reduce((v, k) => Math.max(k.wear, v), 0) * 0.63,
+  );
+  spark.material.emissive.set(0xff3200);
+  spark.material.emissiveIntensity = 1 + Math.sin(t * 26) * 0.6;
   if (hit) spark.position.copy(hit);
   sky.forEach((g, i) => {
     g.rotation.z = Math.sin(t + i) * 0.52;
-    g.position.x += 0.002 * Math.sin(i + t);
+    g.position.y += 0.002 * Math.sin(i + t);
+    g.visible = !play || level === 9 || i < 17;
   });
   models.forEach((g, i) => {
     const k = ks[i],
@@ -300,7 +317,11 @@ export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
       );
       line.geometry.setFromPoints(k.line);
     } else {
-      g.position.set(3 * cam.aspect, 3.45 + 0.2 * Math.sin(t), -11);
+      g.position.set(
+        cam.aspect < 1 ? 1 : 3 * cam.aspect,
+        (cam.aspect < 1 ? 5.5 : 3.45) + 0.2 * Math.sin(t),
+        -11,
+      );
       g.scale.setScalar(Math.min(2.55, cam.aspect * 2));
       g.rotation.set(0.14, 0.23 * Math.sin(t), -0.42 + 0.09 * Math.sin(t));
       line.geometry.setFromPoints(

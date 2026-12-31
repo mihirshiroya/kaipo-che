@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Kite, dt, wind, contact, pilot } from "./flight";
+import { Kite, dt, wind, contact, pilot, birdPos } from "./flight";
 test("30s free flight", () => {
   const k = new Kite();
   for (let i = 0; i < 3600; i++) {
@@ -23,3 +23,64 @@ for (const mode of [1, -1])
     }
     assert.ok(b.wear >= 1 && a.wear < 1 && a.strain < 1);
   });
+for (let l = 2; l <= 10; l++)
+  test("campaign duel conditions " + l, () => {
+    const goal = [0, 0, 1, 1, 2, 3, 4, 4, 5, 7, 2][l];
+    let t = 0,
+      c = 0,
+      loss = 0;
+    let events = "";
+    while (c < goal && loss < (l === 10 ? 2 : 3) && t < 180) {
+      const a = new Kite(),
+        bs = [new Kite(1, 0, l >= 8 ? 1 : 0)];
+      if ([6, 9].includes(l) && c + 1 < (l === 6 ? 4 : 7))
+        bs.push(new Kite(-1));
+      const e = [0, 0];
+      for (;;) {
+        t += dt;
+        const w = wind(t, l);
+        a.step(w, 0, e.some(Boolean) ? (l === 3 ? -1 : 1) : 0);
+        if (l === 7 && a.p.distanceTo(birdPos(t)) < 2) throw Error("bird " + t);
+        if (
+          l === 4 &&
+          a.line.some(
+            (p) =>
+              Math.abs(p.x - 6) < 0.65 && Math.abs(p.z + 22) < 1 && p.y < 19,
+          )
+        )
+          throw Error("pole");
+        bs.forEach((b, i) => {
+          b.step(w, ...pilot(b, a, t, l, e[i]));
+          e[i] = contact(a, b) ? e[i] + dt : 0;
+        });
+        if (a.strain >= 1 || a.wear >= 1 || a.p.y <= 0) {
+          events += a.strain >= 1 ? "S" : "L";
+          loss++;
+          break;
+        }
+        if (bs.some((b) => b.wear >= 1 || b.strain >= 1)) {
+          events += "W";
+          c++;
+          break;
+        }
+        if (t >= 180) break;
+      }
+    }
+    assert.equal(c, goal, events);
+  });
+test("separated lines in depth do not abrade", () => {
+  const a = new Kite(),
+    b = new Kite();
+  for (const p of b.line) p.z -= 10;
+  assert.equal(contact(a, b), undefined);
+  assert.equal(a.wear, 0);
+});
+test("excessive pulling snaps a taut line and cut kite drifts", () => {
+  const a = new Kite();
+  for (let i = 0; i < 360 && a.strain < 1; i++) a.step(wind(i * dt, 5), 0, 1);
+  assert.equal(a.strain, 1);
+  a.dead = 0.001;
+  const pos = a.p.clone();
+  for (let i = 0; i < 120; i++) a.step(wind(i * dt, 5), 0, 0);
+  assert.ok(a.p.z < pos.z && a.p.y < pos.y && a.tension === 0);
+});

@@ -222,3 +222,17 @@ meter {
     margin: 0.18em;
   }
 }
+body.sunset {
+  background: linear-gradient(#454a97, #ee8b85 46%, #ffcd75 70%);
+}
+body:not(.night)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 14% 3% at 12% 34%, #fff9, transparent),
+    radial-gradient(ellipse 10% 5% at 6% 33%, #fff6, transparent),
+    radial-gradient(ellipse 14% 4% at 86% 25%, #fffa, transparent),
+    radial-gradient(ellipse 10% 7% at 96% 23%, #fff8, transparent),
+    radial-gradient(ellipse 24% 4% at 58% 53%, #fff7, transparent);
+}

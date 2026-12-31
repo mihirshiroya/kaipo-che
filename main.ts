@@ -1,6 +1,6 @@
 import "./style.css";
-import { Kite, dt, wind, contact, pilot, clamp } from "./flight";
-import { draw, resize, birdPos } from "./scene";
+import { Kite, dt, wind, contact, pilot, clamp, birdPos } from "./flight";
+import { draw, resize } from "./scene";
 import type { Vector3 } from "three";
 const ui = document.querySelector("main")!;
 const save = {
@@ -225,6 +225,8 @@ function intro() {
       btn("start", L("ઉડાવો", "Launch"), true),
   );
 }
+let swipe = 0,
+  initialY = 0;
 let tilt = false,
   angle = 0,
   zero = 0,
@@ -245,6 +247,7 @@ function reset() {
   holds.clear();
   finger = -1;
   drag = 0;
+  swipe = 0;
   zero = angle;
 }
 window.onkeydown = (e) => {
@@ -264,9 +267,14 @@ ui.onpointerdown = (e) => {
   if (!target.closest("button")) {
     finger = e.pointerId;
     origin = e.clientX;
+    initialY = e.clientY;
   }
 };
 window.onpointermove = (e) => {
+  if (e.pointerId === finger && e.clientY - initialY > 48) {
+    swipe = 0.23;
+    initialY = e.clientY;
+  }
   if (e.pointerId === finger) drag = clamp((e.clientX - origin) / 75);
 };
 window.onpointerup = window.onpointercancel = (e: PointerEvent) => {
@@ -277,13 +285,30 @@ window.onpointerup = window.onpointercancel = (e: PointerEvent) => {
   }
 };
 let audio: AudioContext, hum: OscillatorNode, gain: GainNode;
+let breeze: GainNode,
+  filter: BiquadFilterNode,
+  pan: StereoPannerNode,
+  click = 0;
 function unlock() {
   if (!audio) {
     audio = new AudioContext();
     hum = audio.createOscillator();
     gain = audio.createGain();
     gain.gain.value = 0;
-    hum.connect(gain).connect(audio.destination);
+    pan = audio.createStereoPanner();
+    pan.connect(audio.destination);
+    hum.connect(gain).connect(pan);
+    breeze = audio.createGain();
+    breeze.gain.value = 0;
+    filter = audio.createBiquadFilter();
+    const noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = audio.createBufferSource();
+    src.buffer = noise;
+    src.loop = true;
+    src.connect(filter).connect(breeze).connect(audio.destination);
+    src.start();
     hum.start();
   }
   void audio.resume();
@@ -300,7 +325,7 @@ function sound(snap = false) {
       (snap ? 1 : 0.33);
   const src = audio.createBufferSource();
   src.buffer = b;
-  src.connect(audio.destination);
+  src.connect(pan);
   src.start();
 }
 function cheer() {
@@ -341,7 +366,7 @@ function start() {
   reason = "";
   spawn();
   hud();
-  document.body.className = level === 8 ? "night" : "";
+  document.body.className = level === 8 ? "night" : level >= 5 ? "sunset" : "";
 }
 function pause() {
   paused = true;
@@ -459,9 +484,10 @@ function step() {
     (tilt && Math.abs(diff) > 4
       ? clamp((Math.sign(diff) * (Math.abs(diff) - 4) * save.sens) / 20)
       : 0);
+  swipe -= dt;
   const h = [...holds.values()];
   const action =
-    keys.has("Space") || h.includes("pull")
+    swipe > 0 || keys.has("Space") || h.includes("pull")
       ? 1
       : keys.has("KeyD") || h.includes("release")
         ? -1
@@ -481,7 +507,7 @@ function step() {
     if (point) hit = point;
   }
   if (hit && !previous) navigator.vibrate?.(24);
-  if (hit && Math.floor(time * 120) % 5 === 0) sound();
+  if (hit && Math.floor(time * 120) % (action ? 5 : 10) === 0) sound();
   if (level === 7 && a.p.distanceTo(birdPos(time)) < 2) {
     reason = L("પક્ષીને વાગ્યું", "Bird hit");
     return end(false);
@@ -521,6 +547,7 @@ let then = performance.now(),
   acc = 0;
 function frame(now: number) {
   const active = kites.length && !paused;
+  if (audio && !active) breeze.gain.value = 0;
   if (audio) gain.gain.value = active ? 0.025 * save.volume : 0;
   if (active) {
     acc += Math.min(0.1, (now - then) / 1000) * (freeze > 1.38 ? 0.4 : 1);
@@ -531,7 +558,18 @@ function frame(now: number) {
     if (!paused) {
       const a = kites[0],
         w = wind(time + 2, level);
+      pan.pan.value = clamp(a.p.x / 20);
+      breeze.gain.value =
+        save.volume *
+        (0.07 +
+          w.length() * 0.009 +
+          (freeze ? 0.06 * Math.sin(freeze * 30) : 0));
+      filter.frequency.value = 110 + w.length() * 24;
       hum.frequency.value = 80 + 80 * a.tension;
+      if (!freeze && a.speed && now > click) {
+        sound();
+        click = now + 480 / Math.abs(a.speed);
+      }
       el("stats").textContent =
         (w.x > 0 ? "⚑ → " : "← ⚑ ") +
         w.length().toFixed(1) +
@@ -575,3 +613,5 @@ window.onresize = () => resize(save.low);
 resize(save.low);
 home();
 requestAnimationFrame(frame);
+if (import.meta.env.PROD && "serviceWorker" in navigator)
+  void navigator.serviceWorker.register("/sw.js");

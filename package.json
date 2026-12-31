@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "test": "tsx --test tests.ts"
+    "build": "tsc --noEmit && vite build && node offline.mjs",
+    "test": "tsx --test tests.ts",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource/baloo-bhai-2": "^6.0.2",

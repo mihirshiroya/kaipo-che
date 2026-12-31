@@ -22,6 +22,7 @@ export class Kite {
   spin = 0;
   speed = 0;
   wear = 0;
+  damage = new Float32Array(n + 1);
   dead = 0;
   strain = 0;
   action = 0;
@@ -86,7 +87,8 @@ export class Kite {
     const pressure =
       (0.5 * 1.225 * air.lengthSq() * 0.32) / (this.shape ? 0.18 : 0.21);
     const force = air.normalize().multiplyScalar(pressure * (1 + alpha));
-    force.y += pressure * lift * Math.cos(this.heading * 0.35) - 9.81;
+    force.y +=
+      pressure * lift * Math.cos(this.heading * (classic ? 1 : 0.35)) - 9.81;
     force.x += pressure * 0.85 * Math.sin(this.heading) * (slack ? 0.46 : 1);
     this.v.addScaledVector(force, dt).multiplyScalar(0.992);
     this.p.addScaledVector(this.v, dt);
@@ -179,15 +181,19 @@ export function contact(a: Kite, b: Kite) {
   const pressure = 0.6 + Math.min(2, (a.tension + b.tension) * 0.4);
   function abrade(x: Kite, y: Kite, index: number) {
     const speed = Math.abs(x.speed);
-    y.wear +=
+    const damage =
       (dt *
-        0.17 *
+        0.128 *
         pressure *
-        (0.37 + speed) *
+        (0.25 + speed) *
         (x.grade === 1 ? 1.28 : 1) *
         (1 + (index / n) * 0.2)) /
       (y.grade === 2 ? 1.35 : 1) /
       (1 + 0.24 * Math.abs(y.speed));
+    for (let i = 1; i <= n; i++) {
+      y.damage[i] += damage * Math.max(0, 1 - Math.abs(i - index) / 9);
+      y.wear = Math.max(y.wear, y.damage[i]);
+    }
   }
   abrade(a, b, ib);
   abrade(b, a, ia);
@@ -200,13 +206,25 @@ export function pilot(
   level: number,
   engaged: number,
 ) {
-  const aim = target.p.x - k.side * 9;
+  const aim = target.p.x - k.side * (level >= 6 ? 6 : 9);
   const steer = clamp(
     (aim - k.p.x - k.v.x * 0.41) / 9 + Math.sin(t * 2) * 0.09,
   );
   let act = 0;
-  if (engaged > (level < 4 ? 2 : 0.65 - level * 0.05)) {
-    act = level === 5 ? -1 : level >= 8 && Math.sin(t * 4) < 0 ? -1 : 1;
+  if (engaged > (level < 4 ? 2 : 0.62 - level * 0.052)) {
+    act =
+      level === 10
+        ? wind(t, level).length() > 9 || Math.sin(t * 5) < -0.45
+          ? -1
+          : 1
+        : level === 5
+          ? -1
+          : level >= 8 && Math.sin(t * 4) < 0
+            ? -1
+            : 1;
   }
   return [steer, act] as const;
+}
+export function birdPos(t: number) {
+  return new V(Math.sin(t * 0.66) * 17, 22 + Math.sin(t * 2), -27);
 }
