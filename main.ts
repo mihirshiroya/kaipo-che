@@ -1,3 +1,4 @@
+import { Recording } from "./replay";
 import { lessons, Lesson, rivals, duelPilot } from "./school";
 import { fabrics } from "./patang";
 import { conditions, Run, type Mode } from "./arcade";
@@ -8,6 +9,7 @@ import type { Vector3 } from "three";
 const ui = document.querySelector("main")!;
 const save = {
   en: false,
+  career: { wins: 0, losses: 0, cuts: 0, streak: 0 },
   lessons: [],
   rival: 0,
   design: 0,
@@ -191,6 +193,20 @@ function arcade() {
       save.maxHeight +
       " m · ⚔ " +
       save.duels +
+      "</p><p>" +
+      L("જીત / હાર", "Wins / losses") +
+      " " +
+      save.career.wins +
+      " / " +
+      save.career.losses +
+      " · " +
+      L("કાપ્યા", "Cuts") +
+      " " +
+      save.career.cuts +
+      " · " +
+      L("સતત જીત", "Streak") +
+      " " +
+      save.career.streak +
       "</p>",
   );
 }
@@ -326,6 +342,11 @@ function settings() {
 }
 ui.oninput = (e) => {
   const a = e.target as HTMLInputElement;
+  if (a.id === "seek") {
+    position = +a.value;
+    playing = false;
+    return;
+  }
   save[a.id] = +a.value;
   persist();
 };
@@ -602,10 +623,12 @@ function start() {
   view = 0;
   time = cuts = lost = used = 0;
   run = new Run();
+  record = new Recording();
   lesson = new Lesson(lesson.id);
   acc = 0;
   reason = "";
   spawn();
+  record.capture(0, kites, undefined, mode === "rings" ? run.next : undefined);
   hud();
   document.body.className =
     daylight() === 8 ? "night" : daylight() >= 5 ? "sunset" : "";
@@ -625,6 +648,85 @@ function pause() {
 window.onblur = () => {
   if (kites.length && !paused) pause();
 };
+let record = new Recording(),
+  playing = false,
+  position = 0,
+  rate = 0.5,
+  results = "";
+function review() {
+  results = ui.innerHTML;
+  ui.className = "replay";
+  position = 0;
+  playing = true;
+  ui.innerHTML =
+    '<nav><span id="playStats" class="badge"></span>' +
+    btn("done", L("પાછા", "Back")) +
+    "</nav><section>" +
+    btn("toggle", "Ⅱ") +
+    '<input type="range" id="seek" min="0" max="' +
+    (record.frames.length - 1) +
+    '" value="0">' +
+    btn("rate", rate + "×") +
+    "</section>";
+}
+function report(win: boolean) {
+  const a = kites[0];
+  const labels = save.en
+    ? [
+        "Hold",
+        "Pull",
+        "Release",
+        "Contact",
+        "High tension",
+        "Line lost",
+        "Rival down",
+      ]
+    : ["રોકો", "ખેંચ", "ઢીલ", "પેંચ", "વધુ તાણ", "દોરી તૂટી", "હરીફ કપાયો"];
+  const tip = win
+    ? ""
+    : a.strain >= 1
+      ? L(
+          "ઝટકામાં ખેંચો અને તાણ ઘટવા દો.",
+          "Use shorter pulls. Let tension fall between bursts.",
+        )
+      : a.p.y <= 0
+        ? L("નાક સીધું કરો, પછી ખેંચો.", "Return upright before pulling.")
+        : level === 7
+          ? L("પક્ષી દેખાય ત્યારે દિશા બદલો.", "Turn away at the bird warning.")
+          : level === 9
+            ? L("પેંચ થતાં જ ખેંચો.", "Pull as soon as contact begins.")
+            : L(
+                "પેંચમાં દોરી ચલાવતા રહો.",
+                "Keep the reel moving during contact.",
+              );
+  const stats = [
+    [L("સમય", "Duration"), time.toFixed(1) + " s"],
+    [L("ઉંચાઈ", "Peak altitude"), Math.floor(run.peak) + " m"],
+    [L("તાણ", "Peak tension"), record.peak.toFixed(2)],
+    [L("દોરી", "Line out"), Math.round(a.length) + " m"],
+    [labels[1], record.pull.toFixed(1) + " s"],
+    [labels[2], record.release.toFixed(1) + " s"],
+    [labels[3], record.contact.toFixed(1) + " s"],
+    [L("પેંચ", "Crossings"), record.crossings],
+    [L("કાપ્યા", "Cuts"), cuts],
+    [L("તૂટી", "Self-snaps"), record.snaps],
+  ];
+  return (
+    (tip ? "<p>" + tip + "</p>" : "") +
+    btn("review", L("ફરી જુઓ", "Replay")) +
+    "<details><summary>" +
+    L("વિગતો", "Match details") +
+    '</summary><div class="numbers">' +
+    stats
+      .map(([name, val]) => "<span>" + name + " <b>" + val + "</b></span>")
+      .join("") +
+    "</div>" +
+    record.events
+      .map((e) => "<div>" + e.t.toFixed(1) + " s · " + labels[e.id] + "</div>")
+      .join("") +
+    "</details>"
+  );
+}
 function end(win: boolean) {
   paused = true;
   if (mode === "lesson") {
@@ -643,6 +745,12 @@ function end(win: boolean) {
         btn("school", L("પાઠ", "Lessons")),
     );
     return;
+  }
+  if (mode === "duel" || mode === "campaign") {
+    save.career[win ? "wins" : "losses"]++;
+    save.career.streak = win ? save.career.streak + 1 : 0;
+    save.career.cuts += cuts;
+    persist();
   }
   if (mode !== "campaign") {
     const reward =
@@ -674,6 +782,7 @@ function end(win: boolean) {
         run.turns +
         "</p>" +
         (reward ? "<p>+ 🪙 " + reward + "</p>" : "") +
+        report(win) +
         btn("start", L("ફરી રમો", "Again"), true) +
         btn("arcade", L("મુક્ત રમત", "Arcade")),
     );
@@ -691,12 +800,33 @@ function end(win: boolean) {
       "</h2><p>" +
       (win ? "★".repeat(stars) + " + 🪙 " + stars * 25 : "") +
       "</p>" +
+      report(win) +
       btn("start", L("ફરી રમો", "Again")) +
       (win && level < 10 ? btn("next", L("આગળ", "Next"), true) : ""),
   );
 }
 ui.onclick = async (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id || "";
+  if (id === "review") {
+    review();
+    return;
+  }
+  if (id === "done") {
+    ui.className = "";
+    ui.innerHTML = results;
+    playing = false;
+    return;
+  }
+  if (id === "toggle") {
+    if (position >= record.frames.length - 1) position = 0;
+    playing = !playing;
+    return;
+  }
+  if (id === "rate") {
+    rate = rate === 1 ? 0.5 : 1;
+    el(id).textContent = rate + "×";
+    return;
+  }
   if (/^lesson[0-7]$/.test(id) || id === "more") {
     lesson = new Lesson(id === "more" ? lesson.id + 1 : +id.slice(-1));
     level = lesson.id >= 4 && lesson.id <= 6 ? 2 : 1;
@@ -797,6 +927,7 @@ ui.onclick = async (e) => {
   actions[id]?.();
 };
 function step() {
+  record.capture(time, kites, hit, mode === "rings" ? run.next : undefined);
   if (view === 2) orbit += dt * 0.48;
   if (freeze) {
     for (const k of kites) if (k.dead) k.step(breezeAt(time), 0, 0);
@@ -881,6 +1012,8 @@ function step() {
     a.wear = 1;
   for (const k of kites) {
     if (k.wear < 1 && k.strain < 1 && k.p.y > 0) continue;
+    record.note(time, k === a ? 5 : 6);
+    if (k === a && k.strain >= 1) record.snaps++;
     k.dead = 0.001;
     freeze = 1.65;
     sound(true);
@@ -906,6 +1039,45 @@ function step() {
 let then = performance.now(),
   acc = 0;
 function frame(now: number) {
+  if (ui.className === "replay") {
+    const max = record.frames.length - 1;
+    if (playing)
+      position = Math.min(
+        max,
+        position + Math.max(0, now - then) * 0.03 * rate,
+      );
+    if (position >= max) playing = false;
+    const snap = record.frames[Math.floor(position)];
+    const k = snap.kites[0];
+    (el("seek") as HTMLInputElement).value = String(position);
+    el("toggle").textContent = playing ? "II" : "▶";
+    el("playStats").textContent =
+      snap.t.toFixed(1) +
+      " s · " +
+      L("ઘસારો", "Wear") +
+      " " +
+      Math.min(100, Math.round(k.wear * 100)) +
+      "% · " +
+      (k.action > 0
+        ? L("ખેંચ", "Pull")
+        : k.action < 0
+          ? L("ઢીલ", "Release")
+          : L("રોકો", "Hold"));
+    draw(
+      snap.kites,
+      snap.t,
+      level,
+      snap.contact,
+      0,
+      0,
+      save.design,
+      daylight(),
+      snap.gate,
+    );
+    then = now;
+    requestAnimationFrame(frame);
+    return;
+  }
   const active = kites.length && !paused;
   if (audio && !active) breeze.gain.value = 0;
   if (audio) gain.gain.value = active ? 0.025 * save.volume : 0;

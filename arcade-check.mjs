@@ -48,6 +48,8 @@ try {
     "finish",
   );
   assert.equal(await page.locator("h2").innerText(), "Flight complete");
+  await click("review", "rate", "done");
+  assert.equal(await page.locator("h2").innerText(), "Flight complete");
   await click("arcade", "duel", "start");
   await page.waitForFunction(() =>
     document.querySelector("aside")?.textContent.includes("0 / 1"),

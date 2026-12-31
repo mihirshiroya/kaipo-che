@@ -175,3 +175,18 @@ for (const [id, name] of rivals.entries())
     }
     assert.fail("no contact attack");
   });
+import { Recording } from "./replay";
+test("replay is bounded and independent of live kite movements", () => {
+  const rec = new Recording(),
+    a = new Kite();
+  for (let i = 0; i < 1200; i++) {
+    a.step(wind(i * dt, 1), 0, 0);
+    rec.capture(i * dt, [a]);
+  }
+  const snap = rec.frames.at(-1)!.kites[0];
+  a.p.set(0, 0, 0);
+  a.line.at(-1)!.set(0, 0, 0);
+  assert.equal(rec.frames.length, 240);
+  assert.ok(snap.p.y > 0 && snap.line.at(-1)!.y > 0);
+  assert.equal(rec.frames[0].t, 2);
+});
