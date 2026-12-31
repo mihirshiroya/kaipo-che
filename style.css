@@ -289,3 +289,97 @@ hr {
   background: #d4b489;
   margin: 1em;
 }
+.shop .panel {
+  position: absolute;
+  left: 5vw;
+  width: min(45vw, 25em);
+  padding: 1em;
+  font-size: 0.94em;
+}
+.shop p {
+  margin: 0.4em;
+}
+.shop button {
+  padding: 0.48em 0.76em;
+  margin: 0.25em;
+}
+.fabrics {
+  display: flex;
+  justify-content: center;
+  margin: 0.5em 0;
+}
+.shop .fabrics button {
+  padding: 0.54em;
+  border-radius: 0.55em;
+}
+.fabrics i {
+  width: 1.18em;
+  height: 1.18em;
+  transform: rotate(45deg);
+  display: block;
+}
+.instruments {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+#windArrow {
+  display: inline-block;
+  color: #ffca27;
+  font: bold 1.6em/0.8 Arial;
+}
+#forecast {
+  position: absolute;
+  top: calc(2vh + 3.5em);
+  left: 3vw;
+  font-size: 0.87em;
+  border-radius: 0.85em;
+  padding: 0.4em 0.7em;
+  background: #fff2dbef;
+  color: #763711;
+}
+.hud button.held {
+  transform: scale(0.94);
+  color: white;
+  background: #b74823;
+  box-shadow: 0 0 0 0.13em white;
+}
+.hud nav > div {
+  white-space: nowrap;
+}
+.hud nav button {
+  padding: 0.64em 0.9em;
+}
+@media (max-height: 520px) {
+  .hud nav {
+    font-size: 12px;
+  }
+  .hud aside {
+    top: 13vh;
+    font-size: 12px;
+  }
+  .shop .panel {
+    font-size: 13px;
+  }
+}
+@media (orientation: portrait) {
+  .shop .panel {
+    top: 37%;
+    max-height: 60dvh;
+    width: 90vw;
+  }
+  .hud nav button {
+    padding: 0.5em 0.65em;
+  }
+  .hud nav {
+    gap: 0.35em;
+  }
+  .hud #meters {
+    position: absolute;
+    top: 3.6em;
+    right: 0;
+  }
+  .hud aside {
+    top: 14vh;
+  }
+}

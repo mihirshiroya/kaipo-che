@@ -287,7 +287,7 @@ export function draw(
       line = strings[i];
     line.visible = g.visible = !!k || (!play && !i);
     if (!g.visible) return;
-    sails[i].animate(t, k, i || design);
+    sails[i].animate(t, k, i ? (design === i ? 0 : i) : design);
     if (k) {
       g.position.copy(k.p);
       g.scale.set(k.shape ? 2.7 : 2.18, 2.21, 2.28);

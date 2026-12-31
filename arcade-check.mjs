@@ -16,6 +16,17 @@ try {
   });
   await page.goto("http://localhost:4173");
   await page.waitForSelector("#arcade");
+  await clickShop();
+  async function clickShop() {
+    await page.evaluate(() => {
+      for (const id of ["shop", "fabric3", "equip", "home"])
+        document.getElementById(id).click();
+    });
+    assert.equal(
+      await page.evaluate(() => JSON.parse(localStorage.pench).design),
+      3,
+    );
+  }
   const click = (...ids) =>
     page.evaluate((ids) => {
       for (const id of ids) document.getElementById(id).click();

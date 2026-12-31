@@ -1,3 +1,4 @@
+import { fabrics } from "./patang";
 import { conditions, Run, type Mode } from "./arcade";
 import "./style.css";
 import { Kite, dt, wind, contact, pilot, clamp, birdPos } from "./flight";
@@ -6,6 +7,8 @@ import type { Vector3 } from "three";
 const ui = document.querySelector("main")!;
 const save = {
   en: false,
+  design: 0,
+  designs: [0, 3],
   sky: 1,
   weather: 1,
   best: 0,
@@ -176,7 +179,32 @@ function map() {
   for (let i = 2; i <= 10; i++)
     (el("l" + i) as HTMLButtonElement).disabled = !save.stars[i - 2];
 }
+let preview = -1;
 function shop() {
+  const swatches = fabrics
+    .map(([base, accent], i) =>
+      btn(
+        "fabric" + i,
+        '<i style="background:linear-gradient(45deg,' +
+          base +
+          " 50%," +
+          accent +
+          ' 50%)"></i>',
+        preview === i,
+      ),
+    )
+    .join("");
+  const chosen = save.designs.includes(preview);
+  const cost = preview === 5 ? 100 : 40;
+  const purchase = chosen
+    ? preview === save.design
+      ? L("પસંદ કરેલ", "Equipped")
+      : L("પસંદ કરો", "Equip")
+    : L("ખરીદો", "Buy") + " 🪙 " + cost;
+  const names = save.en
+    ? ["Surya", "Lagoon", "Gulal", "Jade", "Orchid", "Eclipse"]
+    : ["સૂર્ય", "સાગર", "ગુલાલ", "પન્ના", "ગુલાબી", "ગ્રહણ"];
+
   const items = save.en
     ? ["Patang", "Light & wide", "Cotton", "Sharp · fragile", "Strong"]
     : ["પતંગ", "હલકો અને પહોળો", "સુતરાઉ", "તીક્ષ્ણ · નબળો", "મજબૂત"];
@@ -186,6 +214,15 @@ function shop() {
       " 🪙 " +
       save.coins +
       "</h2>" +
+      '<div class="fabrics">' +
+      swatches +
+      "</div>" +
+      names[preview] +
+      " " +
+      btn("equip", purchase, true) +
+      "<hr>" +
+      L("પતંગ", "Kite") +
+      "<br>" +
       items
         .map(
           (name, i) =>
@@ -198,6 +235,16 @@ function shop() {
         )
         .join(""),
   );
+  ui.className = "shop";
+  (el("equip") as HTMLButtonElement).disabled =
+    preview === save.design || (!chosen && save.coins < cost);
+  fabrics.forEach((_, i) =>
+    el("fabric" + i).setAttribute("aria-label", names[i]),
+  );
+  items.forEach((_, i) => {
+    (el("b" + i) as HTMLButtonElement).disabled =
+      !save.owned.includes(i) && save.coins < 50;
+  });
 }
 function settings() {
   panel(
@@ -350,13 +397,17 @@ function reset() {
 }
 window.onkeydown = (e) => {
   if (e.code === "KeyV" && !e.repeat) cycleView();
-  if (e.code === "Escape" && kites.length && !paused) pause();
+  if (e.code === "Escape" && !e.repeat && kites.length) {
+    if (!paused) pause();
+    else if (el("resume")) hud();
+  }
   if (
     kites.length &&
     !paused &&
     ["Space", "ArrowLeft", "ArrowRight"].includes(e.code)
   )
     e.preventDefault();
+  if (!kites.length || paused) return;
   keys.add(e.code);
   if (e.code === "KeyC") zero = angle;
 };
@@ -462,7 +513,11 @@ function hud() {
   paused = false;
   ui.className = "hud";
   ui.innerHTML =
-    '<nav><span class="badge" id="stats"></span><span class="badge" id="meters"></span><div>' +
+    '<nav><span class="badge instruments"><b id="windArrow">↑</b><span id="stats"></span></span><span class="badge" id="meters">' +
+    L("તાણ", "Tension") +
+    ' <meter id="tension" max="3.1" high="2.6" optimum="1"></meter> ' +
+    L("ઘસારો", "Wear") +
+    ' <meter id="wear" high=".65" optimum=".1"></meter></span><div>' +
     btn("view", ["1×", "2×", "360°"][view]) +
     " " +
     btn("center", "◎") +
@@ -475,7 +530,13 @@ function hud() {
     btn("cw", "↷") +
     "</div>" +
     btn("pull", L("ખેંચ", "Pull"), true) +
-    "</footer>";
+    "</footer>" +
+    '<div id="forecast"></div>';
+  el("view").title = L("કેમેરા", "Camera (V)");
+  el("center").title = L("ફરી ગોઠવો", "Calibrate (C)");
+  el("ccw").title = L("ડાબે ફેરવો", "Spin left (Q)");
+  el("cw").title = L("જમણે ફેરવો", "Spin right (E)");
+  el("pause").title = L("વિરામ", "Pause (Esc)");
 }
 function start() {
   unlock();
@@ -559,6 +620,24 @@ function end(win: boolean) {
 }
 ui.onclick = async (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id || "";
+  if (id === "shop") preview = save.design;
+  if (/^fabric[0-5]$/.test(id)) {
+    preview = +id.slice(-1);
+    shop();
+    return;
+  }
+  if (id === "equip") {
+    if (!save.designs.includes(preview)) {
+      const price = preview === 5 ? 100 : 40;
+      if (save.coins < price) return;
+      save.coins -= price;
+      save.designs.push(preview);
+    }
+    save.design = preview;
+    persist();
+    shop();
+    return;
+  }
   if (/^sky[0-2]$/.test(id) || /^wind[0-2]$/.test(id)) {
     const i = Number(id.slice(-1));
     if (id.startsWith("sky")) save.sky = [1, 5, 8][i];
@@ -764,22 +843,37 @@ function frame(now: number) {
         click = now + 480 / Math.abs(a.speed);
       }
       el("stats").textContent =
-        (w.x > 0 ? "⚑ → " : "← ⚑ ") +
         w.length().toFixed(1) +
         " m/s · " +
         Math.round(a.length) +
         " m · ◆ " +
         ((mode !== "campaign" ? 1 : level === 10 ? 2 : level === 1 ? 1 : 3) -
           lost);
-      el("meters").innerHTML =
-        L("તાણ", "Tension") +
-        ' <meter max="3" value="' +
-        a.tension +
-        '"></meter> ' +
-        L("ઘસારો", "Wear") +
-        ' <meter value="' +
-        a.wear +
-        '"></meter>';
+      const ahead = breezeAt(time + 2);
+      el("windArrow").style.transform =
+        "rotate(" + Math.atan2(w.x, -w.z) + "rad)";
+      const meter = el("tension") as HTMLMeterElement;
+      meter.max = a.grade === 1 ? 2.5 : 3.1;
+      meter.high = meter.max * 0.88;
+      meter.value = a.tension;
+      (el("wear") as HTMLMeterElement).value = a.wear;
+      const forecast = el("forecast");
+      forecast.hidden = !(
+        ahead.length() > w.length() + 1.45 || ahead.x * w.x < -0.85
+      );
+      forecast.textContent =
+        (ahead.x > 0 ? "↗ " : "↖ ") + ahead.length().toFixed(1) + " m/s · +2 s";
+      for (const [id, key] of [
+        ["ccw", "KeyQ"],
+        ["cw", "KeyE"],
+        ["pull", "Space"],
+        ["release", "KeyD"],
+      ]) {
+        el(id).classList.toggle(
+          "held",
+          Array.from(holds.values()).includes(id) || keys.has(key),
+        );
+      }
       ui.querySelector("aside")!.textContent =
         mode === "practice"
           ? Math.floor(time) +
@@ -812,7 +906,16 @@ function frame(now: number) {
           : hit
             ? L("પેંચ!", "Contact!") +
               " " +
-              Math.floor(Math.max(...kites.slice(1).map((k) => k.wear)) * 100) +
+              Math.min(
+                100,
+                Math.floor(
+                  Math.max(
+                    ...kites
+                      .slice(1)
+                      .map((k, i) => (engaged[i + 1] ? k.wear : 0)),
+                  ) * 100,
+                ),
+              ) +
               "%"
             : a.strain
               ? L("તાણ ઘટાડો", "Ease off")
@@ -827,7 +930,7 @@ function frame(now: number) {
     hit,
     view,
     orbit,
-    save.design || 0,
+    ui.className === "shop" ? preview : save.design,
     daylight(),
     mode === "rings" && kites.length ? run.next : undefined,
   );

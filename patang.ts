@@ -54,12 +54,13 @@ function paper(index: number) {
   }
   c.save();
   c.translate(0, -61);
-  for (let i = 0; i < 24; i++) {
-    c.rotate(Math.PI / 12);
+  const petals = [24, 8, 18, 12, 6, 16][index];
+  for (let i = 0; i < petals; i++) {
+    c.rotate((Math.PI * 2) / petals);
     c.beginPath();
-    c.moveTo(-10, -61);
+    c.moveTo(-240 / petals, -61);
     c.quadraticCurveTo(-15, -96, 0, -(i % 2 ? 136 : 171));
-    c.quadraticCurveTo(15, -96, 10, -61);
+    c.quadraticCurveTo(15, -96, 240 / petals, -61);
     c.fillStyle = i % 2 ? "#fff1bc" : edge;
     c.fill();
   }
