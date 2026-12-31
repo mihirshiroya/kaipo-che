@@ -65,13 +65,24 @@ try {
   await page.waitForFunction(() =>
     document.querySelector("aside")?.textContent.includes("0 / 1"),
   );
+  for (const [id, marker] of [
+    ["daily", "◎"],
+    ["survival", "⚔"],
+    ["sprint", "/ 3"],
+  ]) {
+    await click("pause", "home", "arcade", id, "start");
+    await page.waitForFunction(
+      (marker) => document.querySelector("aside")?.textContent.includes(marker),
+      marker,
+    );
+  }
   const save = await page.evaluate(() => JSON.parse(localStorage.pench));
   assert.equal(save.sky, 8);
   assert.equal(save.weather, 2);
   assert.deepEqual(save.stars, Array(10).fill(0));
   assert.deepEqual(errors, []);
   console.log(
-    "Arcade modes, night, crosswind, camera, pause and separate progress verified",
+    "All six arcade modes, shop, settings, replay controls, night, crosswind, camera, pause and separate progress verified",
   );
 } finally {
   await browser.close();

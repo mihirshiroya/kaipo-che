@@ -30,7 +30,7 @@ Choose the sky (day, sunset or lantern night) and wind (gentle, crosswind or gus
 - Ring rush lasts 60 seconds. Aim the kite at each gold ring and use the distance indicator to judge depth. Start near 36 m of line. Each ring earns five coins up to 100 per run.
 - Quick duel ends on the first cut. A win earns 25 coins.
 
-Run `node arcade-check.mjs` with the production preview running to exercise all three modes.
+Run `node arcade-check.mjs` with the production preview running to exercise the arcade modes.
 
 [Expanded game design and physics specification](docs/Pench_Ultimate_Expanded_Game_Features_and_Physics_Spec.pdf) · 27 sections. This document describes the roadmap, including future scope.
 
@@ -41,3 +41,5 @@ Tap Replay after a match to review the last eight seconds. Drag the scrubber or 
 Settings include a mirrored reel layout, tap-to-toggle versus hold, vibration, reduced camera motion, steering sensitivity, tilt dead zone, smoothing and stabilised response. Reduced motion disables orbit and automatic cut zoom. A standard gamepad can steer with the left stick, pull/release with RT/LT and spin with RB/LB. Browser input permissions vary.
 
 Flags and the +2 s cue anticipate changing air. Rooftop shelter, thermals and lee turbulence modify wind locally. Rubbing depends on crossing angle and relative sliding. Parallel lines moving together do not cut. A simultaneous wear cut reflies the point. Skip advances past the cut camera.
+
+Arcade also offers Survival (keep the same kite, spool and accumulated wear across waves), Time attack (three cuts in 45 seconds with relaunches) and Daily (a 60-second ring goal with fixed equipment, wind, route and daylight based on UTC date). Personal records are stored only on this device.

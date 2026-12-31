@@ -251,3 +251,29 @@ test("still air cannot sustain lift and the line sags", () => {
   for (let i = 0; i < 120; i++) a.step(new Vector3(), 0, 0);
   assert.ok(a.p.y < 19 && a.line[16].y < a.p.y / 2 && a.tension === 0);
 });
+import { dailyCourse, wave } from "./arcade";
+test("daily equipment-neutral routes match within a UTC day and change the next", () => {
+  for (let day = 20000; day < 20008; day++) {
+    const daily = dailyCourse(day),
+      run = new Run(daily.gate),
+      k = new Kite();
+    assert.deepEqual(daily.wind(4), dailyCourse(day).wind(4));
+    assert.notDeepEqual(daily.wind(4), dailyCourse(day + 1).wind(4));
+    for (let i = 0; i < 7200; i++) {
+      const t = i * dt;
+      k.step(
+        daily.wind(t),
+        Math.tanh((run.next.x - k.p.x - 0.5 * k.v.x) / 7),
+        0,
+      );
+      run.check(k.p, t);
+      if (run.score >= daily.goal) break;
+    }
+    assert.ok(run.score >= daily.goal, day + " " + run.score);
+  }
+});
+test("survival escalates to Ustad and stays there", () => {
+  assert.equal(wave(0), 0);
+  assert.equal(wave(7), 7);
+  assert.equal(wave(100), 7);
+});

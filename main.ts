@@ -2,7 +2,7 @@ import { filtered, tiltInput, savedProgress } from "./controls";
 import { Recording } from "./replay";
 import { lessons, Lesson, rivals, duelPilot } from "./school";
 import { fabrics } from "./patang";
-import { conditions, Run, type Mode } from "./arcade";
+import { dailyCourse, wave, conditions, Run, type Mode } from "./arcade";
 import "./style.css";
 import { Kite, dt, wind, contact, pilot, clamp, birdPos } from "./flight";
 import { draw, resize } from "./scene";
@@ -26,6 +26,9 @@ const save = {
   zone: 4,
   smoothing: 0.28,
   en: false,
+  survival: 0,
+  sprint: 0,
+  daily: { day: 0, best: 0 },
   career: { wins: 0, losses: 0, cuts: 0, streak: 0 },
   lessons: [],
   rival: 0,
@@ -84,11 +87,17 @@ const english = [
 const goals = [0, 0, 1, 1, 2, 3, 4, 4, 5, 7, 2];
 let mode: Mode = "campaign",
   run = new Run();
+let today = dailyCourse(Math.floor(Date.now() / 86400000));
+function course() {
+  return mode === "daily" || mode === "rings";
+}
 function breezeAt(t: number) {
+  if (mode === "daily") return today.wind(t);
   if (mode === "lesson") return conditions(t, 1, lesson.id === 2 ? 2 : 1);
   return conditions(t, level, mode === "campaign" ? 0 : save.weather);
 }
 function daylight() {
+  if (mode === "daily") return today.sky;
   if (mode === "lesson") return 1;
   return mode === "campaign" ? level : save.sky;
 }
@@ -183,6 +192,7 @@ function briefing() {
 function arcade() {
   kites = [];
   paused = false;
+  today = dailyCourse(Math.floor(Date.now() / 86400000));
   const choice = (id: string, selected: number, values: string[]) =>
     values.map((name, i) => btn(id + i, name, i === selected)).join("");
   panel(
@@ -208,6 +218,9 @@ function arcade() {
       btn("practice", L("મુક્ત ઉડાન", "Free flight"), true) +
       btn("rings", L("વલય સ્પર્ધા", "Ring rush"), true) +
       btn("duel", L("પેંચ", "Quick duel"), true) +
+      btn("daily", L("આજની રમત", "Daily")) +
+      btn("survival", L("બચાવ", "Survival")) +
+      btn("sprint", L("સમય સ્પર્ધા", "Time attack")) +
       "<p>" +
       L("શ્રેષ્ઠ", "Records") +
       " · ◎ " +
@@ -216,6 +229,18 @@ function arcade() {
       save.maxHeight +
       " m · ⚔ " +
       save.duels +
+      "<br>" +
+      L("આજે", "Today") +
+      " " +
+      (save.daily?.day === today.day ? save.daily.best : 0) +
+      " · " +
+      L("બચાવ", "Survival") +
+      " " +
+      save.survival +
+      " · " +
+      L("સમય", "Timed") +
+      " " +
+      save.sprint +
       "</p><p>" +
       L("જીત / હાર", "Wins / losses") +
       " " +
@@ -417,20 +442,35 @@ function objective() {
 function intro() {
   if (mode !== "campaign") {
     const desc =
-      mode === "practice"
+      mode === "daily"
         ? L(
-            "મન ભરીને ઉડાવો. વિરામમાં ઉડાન પૂરી કરો.",
-            "Fly without a timer. Pause to finish your run.",
-          )
-        : mode === "rings"
+            "આજની રમત · સરખો પવન અને પતંગ · ૬૦ સેકન્ડ · વલયો ",
+            "Today's course · fixed wind and standard kite · 60 s · rings × ",
+          ) + today.goal
+        : mode === "survival"
           ? L(
-              "૬૦ સેકન્ડમાં સોનેરી વલયો પકડો. દોરી ૩૬ મીટર પાસે રાખો.",
-              "Collect gold rings for 60 seconds. Keep your line near 36 m.",
+              "એક પતંગ, અનેક હરીફો. દોરીનો ઘસારો રહેશે.",
+              "One kite. Defeat waves of rivals without resetting your line wear.",
             )
-          : L(
-              "પહેલો પતંગ કાપે તે જીતે.",
-              "First cut wins. Hold pull or release when the lines touch.",
-            );
+          : mode === "sprint"
+            ? L(
+                "૪૫ સેકન્ડમાં ૩ પતંગ કાપો.",
+                "Cut three kites in 45 seconds. Relaunch after each cut.",
+              )
+            : mode === "practice"
+              ? L(
+                  "મન ભરીને ઉડાવો. વિરામમાં ઉડાન પૂરી કરો.",
+                  "Fly without a timer. Pause to finish your run.",
+                )
+              : mode === "rings"
+                ? L(
+                    "૬૦ સેકન્ડમાં સોનેરી વલયો પકડો. દોરી ૩૬ મીટર પાસે રાખો.",
+                    "Collect gold rings for 60 seconds. Keep your line near 36 m.",
+                  )
+                : L(
+                    "પહેલો પતંગ કાપે તે જીતે.",
+                    "First cut wins. Hold pull or release when the lines touch.",
+                  );
     const title = el(mode).textContent!;
     panel(
       "<h2>" +
@@ -655,7 +695,7 @@ function cheer() {
 let mutual = false;
 function spawn() {
   mutual = false;
-  kites = [new Kite(0, save.shape, save.grade)];
+  kites = [mode === "daily" ? new Kite() : new Kite(0, save.shape, save.grade)];
   if (level > 1) kites.push(new Kite(1, 0, level >= 8 ? 1 : 0));
   if ([6, 9].includes(level) && goals[level] - cuts > 1)
     kites.push(new Kite(-1));
@@ -701,13 +741,13 @@ function start() {
   unlock();
   view = 0;
   time = cuts = lost = used = 0;
-  run = new Run();
+  run = new Run(mode === "daily" ? today.gate : 0);
   record = new Recording();
   lesson = new Lesson(lesson.id);
   acc = 0;
   reason = "";
   spawn();
-  record.capture(0, kites, undefined, mode === "rings" ? run.next : undefined);
+  record.capture(0, kites, undefined, course() ? run.next : undefined);
   hud();
   document.body.className =
     daylight() === 8 ? "night" : daylight() >= 5 ? "sunset" : "";
@@ -832,14 +872,30 @@ function end(win: boolean) {
     persist();
   }
   if (mode !== "campaign") {
+    if (mode === "daily")
+      save.daily = {
+        day: today.day,
+        best: Math.max(
+          run.score,
+          save.daily?.day === today.day ? save.daily.best : 0,
+        ),
+      };
+    if (mode === "survival" || mode === "sprint")
+      save[mode] = Math.max(cuts, save[mode]);
     const reward =
-      mode === "rings"
-        ? Math.min(100, run.score * 5)
-        : mode === "duel" && win
-          ? 25
-          : 0;
+      mode === "survival" || mode === "sprint"
+        ? Math.min(cuts * 10, 100)
+        : mode === "daily"
+          ? win
+            ? 50
+            : 0
+          : mode === "rings"
+            ? Math.min(100, run.score * 5)
+            : mode === "duel" && win
+              ? 25
+              : 0;
     save.coins += reward;
-    save.best = Math.max(save.best, run.score);
+    if (mode === "rings") save.best = Math.max(save.best, run.score);
     save.maxHeight = Math.max(save.maxHeight, Math.floor(run.peak));
     if (win && mode === "duel") save.duels++;
     persist();
@@ -853,7 +909,11 @@ function end(win: boolean) {
               : L("તમે જીત્યા!", "You won!")
           : reason) +
         "</h2><p>" +
-        (mode === "rings" ? "◎ " + run.score + " · " : "") +
+        (course()
+          ? "◎ " + run.score + " · "
+          : mode === "survival" || mode === "sprint"
+            ? "⚔ " + cuts + " · "
+            : "") +
         Math.floor(time) +
         " s · ↑ " +
         Math.floor(run.peak) +
@@ -942,9 +1002,16 @@ ui.onclick = async (e) => {
     arcade();
     return;
   }
-  if (id === "practice" || id === "rings" || id === "duel") {
+  if (
+    id === "practice" ||
+    id === "rings" ||
+    id === "duel" ||
+    id === "daily" ||
+    id === "survival" ||
+    id === "sprint"
+  ) {
     mode = id;
-    level = id === "duel" ? 2 : 1;
+    level = id === "duel" || id === "sprint" || id === "survival" ? 2 : 1;
     intro();
     return;
   }
@@ -1026,7 +1093,7 @@ ui.onclick = async (e) => {
   actions[id]?.();
 };
 function step() {
-  record.capture(time, kites, hit, mode === "rings" ? run.next : undefined);
+  record.capture(time, kites, hit, course() ? run.next : undefined);
   if (view === 2) orbit += dt * 0.48;
   if (freeze) {
     for (const k of kites) if (k.dead) k.step(breezeAt(time), 0, 0);
@@ -1036,7 +1103,19 @@ function step() {
         return;
       }
       if (mode === "lesson") end(false);
-      else if (mode !== "campaign") end(cuts > 0);
+      else if (mode === "survival") {
+        if (kites[0].dead) end(false);
+        else {
+          kites[1] = new Kite(cuts % 2 ? -1 : 1);
+          engaged[1] = 0;
+          freeze = 0;
+          hit = undefined;
+          reset();
+        }
+      } else if (mode === "sprint") {
+        if (cuts >= 3) end(true);
+        else spawn();
+      } else if (mode !== "campaign") end(cuts > 0);
       else if (cuts >= goals[level] && level > 1) end(true);
       else if (lost >= (level === 10 ? 2 : 3) || level === 1) end(false);
       else spawn();
@@ -1044,6 +1123,14 @@ function step() {
     return;
   }
   time += dt;
+  if (mode === "sprint" && time >= 45) {
+    reason = L("સમય પૂરો", "Time up");
+    return end(false);
+  }
+  if (mode === "daily" && time >= 60) {
+    reason = L("સમય પૂરો", "Time up");
+    return end(run.score >= today.goal);
+  }
   if (mode === "rings" && time >= 60) return end(true);
   if (mode === "campaign" && level === 1 && time >= 30) return end(true);
   if (level === 9 && time >= 180) {
@@ -1092,7 +1179,7 @@ function step() {
   a.step(w, steer, action, mode !== "lesson" && save.classic, turn);
   run.peak = Math.max(run.peak, a.peak);
   run.turns = a.turns;
-  if (mode === "rings" && run.check(a.p, time)) {
+  if (course() && run.check(a.p, time)) {
     save.vibration && navigator.vibrate?.(18);
     const ding = audio.createOscillator(),
       amp = audio.createGain();
@@ -1107,8 +1194,18 @@ function step() {
   hit = undefined;
   for (let i = 1; i < kites.length; i++) {
     const b = kites[i];
-    if (mode === "duel")
-      b.step(w, ...duelPilot(save.rival, b, a, time, engaged[i], w));
+    if (mode === "duel" || mode === "survival" || mode === "sprint")
+      b.step(
+        w,
+        ...duelPilot(
+          mode === "duel" ? save.rival : wave(cuts),
+          b,
+          a,
+          time,
+          engaged[i],
+          w,
+        ),
+      );
     else b.step(w, ...pilot(b, a, time, level, engaged[i]));
     const point = contact(a, b);
     engaged[i] = point ? engaged[i] + dt : 0;
@@ -1236,8 +1333,10 @@ function frame(now: number) {
         " m/s · " +
         Math.round(a.length) +
         " m · ◆ " +
-        ((mode !== "campaign" ? 1 : level === 10 ? 2 : level === 1 ? 1 : 3) -
-          lost);
+        (mode === "sprint"
+          ? "∞"
+          : (mode !== "campaign" ? 1 : level === 10 ? 2 : level === 1 ? 1 : 3) -
+            lost);
       const ahead = breezeAt(time + 2);
       el("windArrow").style.transform =
         "rotate(" + Math.atan2(w.x, -w.z) + "rad)";
@@ -1271,27 +1370,32 @@ function frame(now: number) {
             " · " +
             Math.round(lesson.progress * 100) +
             "%"
-          : mode === "practice"
-            ? Math.floor(time) +
-              " s · ↑ " +
-              Math.round(a.p.y) +
-              " m · ↻ " +
-              a.turns
-            : mode === "rings"
-              ? Math.ceil(60 - time) +
-                " s · ◎ " +
-                run.score +
-                " · " +
-                (run.next.x > a.p.x ? "→" : "←") +
-                " " +
-                Math.ceil(a.p.distanceTo(run.next)) +
-                " m"
-              : level === 1
-                ? Math.ceil(30 - time) + " s"
-                : cuts +
-                  " / " +
-                  goals[level] +
-                  (level === 9 ? " · " + Math.ceil(180 - time) + " s" : "");
+          : mode === "survival"
+            ? rivals[wave(cuts)][save.en ? 0 : 1] + " · ⚔ " + cuts
+            : mode === "sprint"
+              ? Math.ceil(45 - time) + " s · " + cuts + " / 3"
+              : mode === "practice"
+                ? Math.floor(time) +
+                  " s · ↑ " +
+                  Math.round(a.p.y) +
+                  " m · ↻ " +
+                  a.turns
+                : course()
+                  ? Math.ceil(60 - time) +
+                    " s · ◎ " +
+                    run.score +
+                    (mode === "daily" ? "/" + today.goal : "") +
+                    " · " +
+                    (run.next.x > a.p.x ? "→" : "←") +
+                    " " +
+                    Math.ceil(a.p.distanceTo(run.next)) +
+                    " m"
+                  : level === 1
+                    ? Math.ceil(30 - time) + " s"
+                    : cuts +
+                      " / " +
+                      goals[level] +
+                      (level === 9 ? " · " + Math.ceil(180 - time) + " s" : "");
       el("skip").hidden = freeze <= 0;
       const msg = ui.querySelector("strong")!;
       const dodge = level === 7 && birdPos(time + 0.55).distanceTo(a.p) < 6;
@@ -1343,7 +1447,7 @@ function frame(now: number) {
     orbit,
     ui.className === "shop" ? preview : save.design,
     daylight(),
-    mode === "rings" && kites.length ? run.next : undefined,
+    course() && kites.length ? run.next : undefined,
     save.reduced,
     kites.length ? breezeAt(time) : undefined,
     kites.length ? breezeAt(time + 2) : undefined,
