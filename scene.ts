@@ -1,3 +1,5 @@
+import { atmosphere } from "./atmosphere";
+import { patang } from "./patang";
 import { birdPos } from "./flight";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -135,77 +137,36 @@ function thread(g: T.Object3D, color: number) {
   g.add(l);
   return l;
 }
-function sail(color: number, accent: number, detail = true) {
-  const g = group();
-  function patch(c: number, points: number[][]) {
-    const geo = new T.BufferGeometry();
-    geo.setAttribute(
-      "position",
-      new T.Float32BufferAttribute(points.flat(), 3),
-    );
-    geo.computeVertexNormals();
-    g.add(
-      new T.Mesh(
-        geo,
-        new T.MeshLambertMaterial({
-          color: c,
-          side: T.DoubleSide,
-          emissive: c,
-          emissiveIntensity: 0.22,
-        }),
-      ),
-    );
-  }
-  for (const s of [-1, 1]) {
-    const top = [0, 1.08, 0],
-      end = [s, 0, -0.14],
-      mid = [0, 0, 0.15],
-      low = [0, -1.08, 0];
-    patch(color, [top, end, mid]);
-    patch(s === 1 ? color : accent, [mid, end, low]);
-    patch(accent, [top, [0, 0.55, 0.08], [s * 0.62, 0.41, -0.082]]);
-    patch(color, [low, [s * 0.31, -1.29, 0], [0, -0.76, 0.06]]);
-    if (detail) {
-      thread(g, 0x733728).geometry.setFromPoints([
-        new V(0, 1.08, 0.02),
-        new V(0, 0, 0.17),
-        new V(0, -1.1, 0.02),
-      ]);
-      thread(g, 0x804427).geometry.setFromPoints(
-        new T.QuadraticBezierCurve3(
-          new V(0, 0.58, 0.14),
-          new V(s * 0.68, 0.53, 0.06),
-          new V(s, 0, -0.12),
-        ).getPoints(16),
-      );
-      for (let j = 0; j < 4; j++) {
-        const y = -1.22 - j * 0.31,
-          x = 0.1 * Math.sin(j);
-        patch(j % 2 ? accent : color, [
-          [x, y, 0],
-          [x + s * 0.17, y + 0.08, 0],
-          [x + s * 0.14, y - 0.1, 0],
-        ]);
-      }
-    }
-  }
-  if (detail)
-    thread(g, cream).geometry.setFromPoints(
-      Array.from(
-        { length: 5 },
-        (_, j) => new V(0.1 * Math.sin(j), -1.22 - j * 0.31, 0.01),
-      ),
-    );
-  return g;
-}
-const sky = Array.from({ length: 30 }, (_, i) => {
-  const g = sail([red, ink, gold, 0x118cad, 0xeb3377][i % 5], cream, false);
-  g.position.set(rand() * 130 - 65, rand() * 47 + 3, -55 - rand() * 30);
-  g.scale.setScalar(0.26 + rand() * 0.79);
+const weather = atmosphere(scene);
+const farShape = new T.BufferGeometry();
+farShape.setAttribute(
+  "position",
+  new T.Float32BufferAttribute(
+    [
+      0, 1, 0, -1, 0, 0, 0, -1, 0, 0, 1, 0, 0, -1, 0, 1, 0, 0, 0, -1, 0, -0.28,
+      -1.38, 0, 0.28, -1.38, 0,
+    ],
+    3,
+  ),
+);
+const sky = Array.from({ length: 56 }, (_, i) => {
+  const g = new T.Mesh(
+    farShape,
+    new T.MeshBasicMaterial({
+      color: [red, ink, gold, 0x118cad, 0xeb3377][i % 5],
+      side: T.DoubleSide,
+    }),
+  );
+  g.position.set(rand() * 144 - 72, rand() * 60 + 3, -55 - rand() * 30);
+  g.userData.home = g.position.clone();
+  scene.add(g);
+  g.scale.setScalar(0.27 + rand() * 0.79);
   return g;
 });
-const models = [sail(red, gold), sail(0x0064cb, cream), sail(0xb21a92, gold)],
-  strings = models.map((_, i) => thread(scene, i ? ink : 0xfffaf0));
+const sails = [patang(0), patang(1), patang(2)];
+const models = sails.map((s) => s.frame);
+scene.add(...models);
+const strings = models.map((_, i) => thread(scene, i ? ink : 0xfffaf0));
 const spark = solid(scene, red, 0, 0, 0, 0.48, 0.43, 0.48, true);
 const reel = group(cam);
 for (const [x, w, h, c] of [
@@ -266,8 +227,12 @@ export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
   const play = ks.length > 0,
     night = level === 8 && play;
   flags.visible = !play;
-  ambient.intensity = night ? 0.59 : 1.75;
-  sun.intensity = night ? 0.28 : 2.25;
+  ambient.intensity = night ? 0.68 : 1.42;
+  sun.color.set(level >= 5 && play ? 0xff996a : 0xffe4b9);
+  sun.position.set(9, 6, 4);
+  ambient.color.set(night ? 0x99bfff : 0xdaecff);
+  ambient.groundColor.set(0xe1a28b);
+  sun.intensity = night ? 0.29 : 2.55;
   scene.fog!.color.set(night ? 0x394165 : 0xffdab0);
   cam.children.forEach((o) => (o.visible = play));
   hazard.visible = play && level === 4;
@@ -299,7 +264,9 @@ export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
   if (hit) spark.position.copy(hit);
   sky.forEach((g, i) => {
     g.rotation.z = Math.sin(t + i) * 0.52;
-    g.position.y += 0.002 * Math.sin(i + t);
+    g.position.y = g.userData.home.y + 1.4 * Math.sin(i + t * 0.67);
+    g.position.x =
+      g.userData.home.x + 3 * Math.sin(i + t * 0.31) + wind(t, level).x;
     g.visible = !play || level === 9 || i < 17;
   });
   models.forEach((g, i) => {
@@ -307,6 +274,7 @@ export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
       line = strings[i];
     line.visible = g.visible = !!k || (!play && !i);
     if (!g.visible) return;
+    sails[i].animate(t, k);
     if (k) {
       g.position.copy(k.p);
       g.scale.set(k.shape ? 2.35 : 1.82, 1.85, 1.9);
@@ -316,23 +284,31 @@ export function draw(ks: Kite[], t: number, level: number, hit?: T.Vector3) {
         -k.heading + 0.07 * Math.sin(t * 5),
       );
       line.geometry.setFromPoints(k.line);
+      const bridle = g.localToWorld(new V(0, 0, 0.52));
+      line.geometry.attributes.position.setXYZ(
+        32,
+        bridle.x,
+        bridle.y,
+        bridle.z,
+      );
     } else {
       g.position.set(
         cam.aspect < 1 ? 1 : 3 * cam.aspect,
         (cam.aspect < 1 ? 5.5 : 3.45) + 0.2 * Math.sin(t),
         -11,
       );
-      g.scale.setScalar(Math.min(2.55, cam.aspect * 2));
+      g.scale.setScalar(Math.min(2.8, cam.aspect * 2));
       g.rotation.set(0.14, 0.23 * Math.sin(t), -0.42 + 0.09 * Math.sin(t));
       line.geometry.setFromPoints(
         new T.QuadraticBezierCurve3(
-          g.position,
-          new V(1, -3, -10),
+          g.localToWorld(new V(0, 0, 0.52)),
+          new V(1, -2, -10),
           new V(-9, -5, -6),
         ).getPoints(32),
       );
     }
     line.frustumCulled = false;
   });
+  weather(t, play ? level : 0, cam);
   renderer.render(scene, cam);
 }
