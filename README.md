@@ -33,3 +33,5 @@ Choose the sky (day, sunset or lantern night) and wind (gentle, crosswind or gus
 Run `node arcade-check.mjs` with the production preview running to exercise all three modes.
 
 [Expanded game design and physics specification](docs/Pench_Ultimate_Expanded_Game_Features_and_Physics_Spec.pdf) · 27 sections. This document describes the roadmap, including future scope.
+
+Choose Play → Flight school for eight individual guided drills. Training uses assisted steering, includes touch controls and saves checkmarks separately. Choose Arcade → Quick duel to pick a rival. All eight opponents operate the same virtual control inputs as the player.

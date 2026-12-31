@@ -128,3 +128,50 @@ test("ring course rewards steering and rejects passes out of depth", () => {
   }
   assert.ok(run.score >= 5, String(run.score));
 });
+import { lessons, Lesson, rivals, duelPilot } from "./school";
+for (const [id, name] of lessons.entries())
+  test("lesson " + name[0], () => {
+    const a = new Kite(),
+      b = new Kite(1),
+      lesson = new Lesson(id);
+    let e = 0;
+    for (let i = 0; i < 1200; i++) {
+      const t = i * dt,
+        w = conditions(t, 1, id === 2 ? 2 : 1);
+      const steer =
+        id === 1
+          ? 1
+          : id === 2
+            ? -Math.sign(w.x)
+            : id === 6 && lesson.engaged
+              ? -1
+              : 0;
+      const reel =
+        id === 3 && i < 18 ? 1 : e && id === 4 ? 1 : e && id === 5 ? -1 : 0;
+      a.step(w, steer, reel, false, id === 7 && !a.turns ? 1 : 0);
+      if (id >= 4 && id <= 6) {
+        b.step(w, ...pilot(b, a, t, 2, e));
+        e = contact(a, b) ? e + dt : 0;
+      }
+      assert.ok(a.p.y > 0 && a.strain < 1 && a.wear < 1 && b.wear < 1);
+      if (lesson.tick(a, w, steer, !!e)) return;
+    }
+    assert.fail("lesson timeout");
+  });
+for (const [id, name] of rivals.entries())
+  test("duel approach " + name[0], () => {
+    const a = new Kite(),
+      b = new Kite(1);
+    let e = 0;
+    for (let i = 0; i < 3600; i++) {
+      const t = i * dt,
+        w = conditions(t, 2, 1);
+      a.step(w, 0, 0);
+      const [turn, act] = duelPilot(id, b, a, t, e, w);
+      assert.ok(Math.abs(turn) <= 1 && Math.abs(act) <= 1);
+      b.step(w, turn, act);
+      e = contact(a, b) ? e + dt : 0;
+      if (e && act) return;
+    }
+    assert.fail("no contact attack");
+  });

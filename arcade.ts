@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import { wind } from "./flight";
 
-export type Mode = "campaign" | "practice" | "rings" | "duel";
+export type Mode = "campaign" | "practice" | "rings" | "duel" | "lesson";
 export function conditions(t: number, level: number, preset: number) {
   if (preset === 0) return wind(t, level);
   const w = wind(t, preset === 1 ? 1 : 9);

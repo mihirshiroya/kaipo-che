@@ -383,3 +383,20 @@ hr {
     top: 14vh;
   }
 }
+.lessons {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  margin-top: 0.7em;
+}
+.lessons button {
+  font-size: 0.88em;
+}
+.hud aside {
+  max-width: 76%;
+  pointer-events: none;
+}
+select {
+  border: 1px solid #d89c36;
+  box-shadow: none;
+  max-width: 65%;
+}

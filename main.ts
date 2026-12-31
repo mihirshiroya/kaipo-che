@@ -1,3 +1,4 @@
+import { lessons, Lesson, rivals, duelPilot } from "./school";
 import { fabrics } from "./patang";
 import { conditions, Run, type Mode } from "./arcade";
 import "./style.css";
@@ -7,6 +8,8 @@ import type { Vector3 } from "three";
 const ui = document.querySelector("main")!;
 const save = {
   en: false,
+  lessons: [],
+  rival: 0,
   design: 0,
   designs: [0, 3],
   sky: 1,
@@ -58,9 +61,11 @@ const goals = [0, 0, 1, 1, 2, 3, 4, 4, 5, 7, 2];
 let mode: Mode = "campaign",
   run = new Run();
 function breezeAt(t: number) {
+  if (mode === "lesson") return conditions(t, 1, lesson.id === 2 ? 2 : 1);
   return conditions(t, level, mode === "campaign" ? 0 : save.weather);
 }
 function daylight() {
+  if (mode === "lesson") return 1;
   return mode === "campaign" ? level : save.sky;
 }
 let level = 1,
@@ -116,6 +121,40 @@ function home() {
     "</div>" +
     "</section>";
 }
+let lesson = new Lesson(0);
+function school() {
+  kites = [];
+  paused = false;
+  mode = "lesson";
+  panel(
+    "<h2>" +
+      L("પતંગ શાળા", "Flight school") +
+      "</h2>" +
+      '<div class="lessons">' +
+      lessons
+        .map((l, i) =>
+          btn(
+            "lesson" + i,
+            (save.lessons.includes(i) ? "✓ " : i + 1 + " · ") +
+              l[save.en ? 0 : 1],
+          ),
+        )
+        .join("") +
+      "</div>",
+  );
+}
+function briefing() {
+  const l = lessons[lesson.id];
+  panel(
+    "<h2>" +
+      l[save.en ? 0 : 1] +
+      "</h2><p>" +
+      l[save.en ? 2 : 3] +
+      "</p>" +
+      btn("school", L("પાઠ", "Lessons")) +
+      btn("start", L("ઉડાવો", "Launch"), true),
+  );
+}
 function arcade() {
   kites = [];
   paused = false;
@@ -160,7 +199,9 @@ function map() {
   panel(
     "<h2>" +
       L("સ્પર્ધા", "Campaign") +
-      '</h2><div class="grid">' +
+      "</h2>" +
+      btn("school", L("પતંગ શાળા", "Flight school")) +
+      '<div class="grid">' +
       names
         .map((_, i) =>
           btn(
@@ -330,6 +371,24 @@ function intro() {
         title +
         "</h2><p>" +
         desc +
+        (mode === "duel"
+          ? "<br><label>" +
+            L("હરીફ", "Opponent") +
+            '<select id="rival">' +
+            rivals
+              .map(
+                (r, i) =>
+                  '<option value="' +
+                  i +
+                  '" ' +
+                  (i === save.rival ? "selected" : "") +
+                  ">" +
+                  r[save.en ? 0 : 1] +
+                  "</option>",
+              )
+              .join("") +
+            "</select></label>"
+          : "") +
         "</p><p>" +
         L(
           "આંગળી ફેરવો · ↶ ↷ ચક્ર · 1× કેમેરા",
@@ -543,6 +602,7 @@ function start() {
   view = 0;
   time = cuts = lost = used = 0;
   run = new Run();
+  lesson = new Lesson(lesson.id);
   acc = 0;
   reason = "";
   spawn();
@@ -567,6 +627,23 @@ window.onblur = () => {
 };
 function end(win: boolean) {
   paused = true;
+  if (mode === "lesson") {
+    if (win && !save.lessons.includes(lesson.id)) {
+      save.lessons.push(lesson.id);
+      persist();
+    }
+    panel(
+      "<h2>" +
+        (win ? L("શાબાશ!", "Lesson complete") : reason) +
+        "</h2><p>" +
+        lessons[lesson.id][save.en ? 2 : 3] +
+        "</p>" +
+        btn("start", L("ફરી રમો", "Retry")) +
+        (win && lesson.id < 7 ? btn("more", L("આગળ", "Next"), true) : "") +
+        btn("school", L("પાઠ", "Lessons")),
+    );
+    return;
+  }
   if (mode !== "campaign") {
     const reward =
       mode === "rings"
@@ -620,6 +697,12 @@ function end(win: boolean) {
 }
 ui.onclick = async (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id || "";
+  if (/^lesson[0-7]$/.test(id) || id === "more") {
+    lesson = new Lesson(id === "more" ? lesson.id + 1 : +id.slice(-1));
+    level = lesson.id >= 4 && lesson.id <= 6 ? 2 : 1;
+    briefing();
+    return;
+  }
   if (id === "shop") preview = save.design;
   if (/^fabric[0-5]$/.test(id)) {
     preview = +id.slice(-1);
@@ -696,6 +779,7 @@ ui.onclick = async (e) => {
   const actions: Record<string, () => void> = {
     home,
     map,
+    school,
     arcade,
     finish: () => end(true),
     settings,
@@ -717,7 +801,8 @@ function step() {
   if (freeze) {
     for (const k of kites) if (k.dead) k.step(breezeAt(time), 0, 0);
     if ((freeze -= dt) <= 0) {
-      if (mode !== "campaign") end(cuts > 0);
+      if (mode === "lesson") end(false);
+      else if (mode !== "campaign") end(cuts > 0);
       else if (cuts >= goals[level] && level > 1) end(true);
       else if (lost >= (level === 10 ? 2 : 3) || level === 1) end(false);
       else spawn();
@@ -755,7 +840,7 @@ function step() {
   const turn =
     Number(keys.has("KeyE") || h.includes("cw")) -
     Number(keys.has("KeyQ") || h.includes("ccw"));
-  a.step(w, steer, action, save.classic, turn);
+  a.step(w, steer, action, mode !== "lesson" && save.classic, turn);
   run.peak = Math.max(run.peak, a.peak);
   run.turns = a.turns;
   if (mode === "rings" && run.check(a.p, time)) {
@@ -773,11 +858,14 @@ function step() {
   hit = undefined;
   for (let i = 1; i < kites.length; i++) {
     const b = kites[i];
-    b.step(w, ...pilot(b, a, time, level, engaged[i]));
+    if (mode === "duel")
+      b.step(w, ...duelPilot(save.rival, b, a, time, engaged[i], w));
+    else b.step(w, ...pilot(b, a, time, level, engaged[i]));
     const point = contact(a, b);
     engaged[i] = point ? engaged[i] + dt : 0;
     if (point) hit = point;
   }
+  if (mode === "lesson" && lesson.tick(a, w, steer, !!hit)) return end(true);
   if (hit && !previous) navigator.vibrate?.(24);
   if (hit && Math.floor(time * 120) % (action ? 5 : 10) === 0) sound();
   if (level === 7 && a.p.distanceTo(birdPos(time)) < 2) {
@@ -875,27 +963,32 @@ function frame(now: number) {
         );
       }
       ui.querySelector("aside")!.textContent =
-        mode === "practice"
-          ? Math.floor(time) +
-            " s · ↑ " +
-            Math.round(a.p.y) +
-            " m · ↻ " +
-            a.turns
-          : mode === "rings"
-            ? Math.ceil(60 - time) +
-              " s · ◎ " +
-              run.score +
-              " · " +
-              (run.next.x > a.p.x ? "→" : "←") +
-              " " +
-              Math.ceil(a.p.distanceTo(run.next)) +
-              " m"
-            : level === 1
-              ? Math.ceil(30 - time) + " s"
-              : cuts +
-                " / " +
-                goals[level] +
-                (level === 9 ? " · " + Math.ceil(180 - time) + " s" : "");
+        mode === "lesson"
+          ? lessons[lesson.id][save.en ? 2 : 3] +
+            " · " +
+            Math.round(lesson.progress * 100) +
+            "%"
+          : mode === "practice"
+            ? Math.floor(time) +
+              " s · ↑ " +
+              Math.round(a.p.y) +
+              " m · ↻ " +
+              a.turns
+            : mode === "rings"
+              ? Math.ceil(60 - time) +
+                " s · ◎ " +
+                run.score +
+                " · " +
+                (run.next.x > a.p.x ? "→" : "←") +
+                " " +
+                Math.ceil(a.p.distanceTo(run.next)) +
+                " m"
+              : level === 1
+                ? Math.ceil(30 - time) + " s"
+                : cuts +
+                  " / " +
+                  goals[level] +
+                  (level === 9 ? " · " + Math.ceil(180 - time) + " s" : "");
       const msg = ui.querySelector("strong")!;
       const dodge = level === 7 && birdPos(time + 0.55).distanceTo(a.p) < 6;
       msg.hidden = !dodge && !freeze && !hit && !a.strain && !a.stalled;
