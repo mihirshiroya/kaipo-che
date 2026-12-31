@@ -1,0 +1,224 @@
+@import "@fontsource/baloo-bhai-2/gujarati-800.css";
+@import "@fontsource/baloo-bhai-2/latin-800.css";
+@import "@fontsource/noto-sans-gujarati/gujarati-700.css";
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at 84% 48%,
+      #fffce5 0 3%,
+      #fff1b880 4%,
+      transparent 22%
+    ),
+    linear-gradient(#267bc7, #70c9ec 37%, #ffdda9 70%, #ff9657);
+  font:
+    700 clamp(15px, 2.3vh, 24px) "Noto Sans Gujarati",
+    Arial,
+    sans-serif;
+  color: #162e4b;
+}
+body.night {
+  background: linear-gradient(#10173b, #70528a 65%, #ff9668);
+}
+canvas,
+main {
+  position: fixed;
+  inset: 0;
+}
+main {
+  display: grid;
+  place-items: center;
+}
+button,
+select {
+  cursor: pointer;
+  color: inherit;
+  border: none;
+  border-radius: 1em;
+  background: #fff8e7;
+  font: inherit;
+  padding: 0.62em 1em;
+  box-shadow: 0 0.2em #19385355;
+  touch-action: manipulation;
+}
+button:hover {
+  filter: brightness(1.08);
+}
+button:active,
+.active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.primary {
+  background: #ffca27;
+  box-shadow:
+    0 0.19em #cf670e,
+    0 0.4em 0.7em #8b381633;
+}
+nav,
+footer {
+  position: absolute;
+  left: 3vw;
+  right: 3vw;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  justify-content: space-between;
+}
+nav {
+  top: 4vh;
+}
+footer {
+  bottom: 5vh;
+  pointer-events: none;
+}
+footer button {
+  pointer-events: auto;
+  font-size: 1.25em;
+  min-width: 18vw;
+  touch-action: none;
+}
+.badge,
+small {
+  background: #102c4ad9;
+  color: white;
+  padding: 0.55em 1em;
+  border-radius: 1.4em;
+}
+.hero {
+  position: absolute;
+  left: 10%;
+  top: 20%;
+  text-align: center;
+  width: 36%;
+}
+h1,
+h2,
+.hero button {
+  font-family: "Baloo Bhai 2", sans-serif;
+  margin: 0;
+  line-height: 1.15;
+}
+h1 {
+  font-size: min(19vw, 29vh);
+  color: #fff6cf;
+  -webkit-text-stroke: 0.022em #142f50;
+  text-shadow:
+    0 0.045em #142f50,
+    0 0.072em #e34720;
+  transform: rotate(-7deg);
+  margin-bottom: 2vh;
+}
+.hero button {
+  display: block;
+  margin: 2.3vh auto;
+  padding: 0.38em 1.6em;
+  font-size: min(4.9vh, 5vw);
+  min-width: 75%;
+}
+.hero button + button {
+  font-size: min(3vh, 4vw);
+}
+.panel {
+  background: #fff6e1;
+  padding: 1.4em;
+  border-radius: 1.5em;
+  box-shadow: 0 1em 3em #162e4b55;
+  text-align: center;
+  width: min(92vw, 26em);
+  max-height: 94dvh;
+  overflow: auto;
+}
+h2 {
+  font-size: 1.8em;
+}
+.panel button {
+  margin: 0.32em;
+  background: #ffe4a2;
+}
+.panel .primary,
+.active {
+  background: #ffbd13;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 1em 0;
+}
+.grid button {
+  padding: 0.6em 0.2em;
+}
+label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.6em;
+}
+input {
+  accent-color: #d64b23;
+  max-width: 42%;
+}
+.hud {
+  touch-action: none;
+  color: white;
+}
+.hud nav {
+  font-size: 0.88em;
+  top: 2vh;
+}
+.hud button {
+  color: #142f50;
+}
+.hud aside {
+  position: absolute;
+  top: 12vh;
+  background: #162e4bcc;
+  padding: 0.45em 1em;
+  border-radius: 2em;
+  text-align: center;
+}
+meter {
+  width: 7vw;
+  accent-color: #ffce27;
+}
+.hud strong {
+  position: absolute;
+  bottom: 23%;
+  background: #b5301e;
+  padding: 0.4em 0.9em;
+  border-radius: 1em;
+}
+@media (orientation: portrait) {
+  .hero {
+    left: 6%;
+    top: 36%;
+    width: 88%;
+  }
+  .hero button {
+    font-size: 7vw;
+  }
+  .hud nav {
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .hud aside {
+    top: 19vh;
+  }
+  .badge {
+    padding: 0.55em;
+  }
+  .grid button {
+    margin: 0.18em;
+  }
+}
