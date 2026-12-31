@@ -31,3 +31,5 @@ Choose the sky (day, sunset or lantern night) and wind (gentle, crosswind or gus
 - Quick duel ends on the first cut. A win earns 25 coins.
 
 Run `node arcade-check.mjs` with the production preview running to exercise all three modes.
+
+[Expanded game design and physics specification](docs/Pench_Ultimate_Expanded_Game_Features_and_Physics_Spec.pdf) · 27 sections. This document describes the roadmap, including future scope.
