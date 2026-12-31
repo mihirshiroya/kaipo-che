@@ -39,3 +39,5 @@ Choose Play → Flight school for eight individual guided drills. Training uses 
 Tap Replay after a match to review the last eight seconds. Drag the scrubber or toggle half speed. The replay uses local in-memory snapshots and never awards coins. Expand Match details to inspect peak tension, remaining line, timing, technique and recent contact events. The arcade screen also shows career results.
 
 Settings include a mirrored reel layout, tap-to-toggle versus hold, vibration, reduced camera motion, steering sensitivity, tilt dead zone, smoothing and stabilised response. Reduced motion disables orbit and automatic cut zoom. A standard gamepad can steer with the left stick, pull/release with RT/LT and spin with RB/LB. Browser input permissions vary.
+
+Flags and the +2 s cue anticipate changing air. Rooftop shelter, thermals and lee turbulence modify wind locally. Rubbing depends on crossing angle and relative sliding. Parallel lines moving together do not cut. A simultaneous wear cut reflies the point. Skip advances past the cut camera.

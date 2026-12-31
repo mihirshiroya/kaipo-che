@@ -652,7 +652,9 @@ function cheer() {
     speechSynthesis.speak(s);
   }
 }
+let mutual = false;
 function spawn() {
+  mutual = false;
   kites = [new Kite(0, save.shape, save.grade)];
   if (level > 1) kites.push(new Kite(1, 0, level >= 8 ? 1 : 0));
   if ([6, 9].includes(level) && goals[level] - cuts > 1)
@@ -677,7 +679,9 @@ function hud() {
     btn("center", "◎") +
     " " +
     btn("pause", "II") +
-    "</div></nav><aside></aside><strong hidden></strong><footer>" +
+    "</div></nav><aside></aside><strong hidden></strong>" +
+    btn("skip", L("છોડો", "Skip")) +
+    "<footer>" +
     btn("release", L("ઢીલ", "Release")) +
     '<div class="spin">' +
     btn("ccw", "↶") +
@@ -686,6 +690,7 @@ function hud() {
     btn("pull", L("ખેંચ", "Pull"), true) +
     "</footer>" +
     '<div id="forecast"></div>';
+  el("skip").hidden = true;
   el("view").title = L("કેમેરા", "Camera (V)");
   el("center").title = L("ફરી ગોઠવો", "Calibrate (C)");
   el("ccw").title = L("ડાબે ફેરવો", "Spin left (Q)");
@@ -881,6 +886,10 @@ function end(win: boolean) {
 }
 ui.onclick = async (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id || "";
+  if (id === "skip" && freeze > 0) {
+    freeze = dt;
+    return;
+  }
   if (id === "review") {
     review();
     return;
@@ -1022,6 +1031,10 @@ function step() {
   if (freeze) {
     for (const k of kites) if (k.dead) k.step(breezeAt(time), 0, 0);
     if ((freeze -= dt) <= 0) {
+      if (mutual) {
+        spawn();
+        return;
+      }
       if (mode === "lesson") end(false);
       else if (mode !== "campaign") end(cuts > 0);
       else if (cuts >= goals[level] && level > 1) end(true);
@@ -1123,6 +1136,12 @@ function step() {
     freeze = 1.65;
     sound(true);
     save.vibration && navigator.vibrate?.(90);
+    if (k === a && k.wear >= 1 && kites.slice(1).some((b) => b.wear >= 1)) {
+      for (const b of kites.slice(1)) if (b.wear >= 1) b.dead = 0.001;
+      reason = L("બંને કપાયા · ફરી પેંચ", "Mutual cut · re-fly");
+      mutual = true;
+      break;
+    }
     if (k === a) {
       lost++;
       reason =
@@ -1179,6 +1198,8 @@ function frame(now: number) {
       daylight(),
       snap.gate,
       save.reduced,
+      breezeAt(snap.t),
+      breezeAt(snap.t + 2),
     );
     then = now;
     requestAnimationFrame(frame);
@@ -1271,30 +1292,45 @@ function frame(now: number) {
                   " / " +
                   goals[level] +
                   (level === 9 ? " · " + Math.ceil(180 - time) + " s" : "");
+      el("skip").hidden = freeze <= 0;
       const msg = ui.querySelector("strong")!;
       const dodge = level === 7 && birdPos(time + 0.55).distanceTo(a.p) < 6;
-      msg.hidden = !dodge && !freeze && !hit && !a.strain && !a.stalled;
+      const limit = a.length > 62 || a.length < 15;
+      msg.hidden =
+        !limit &&
+        a.wear < 0.75 &&
+        !dodge &&
+        !freeze &&
+        !hit &&
+        !a.strain &&
+        !a.stalled;
       msg.textContent = freeze
         ? reason
-        : dodge
-          ? L("પક્ષી બચાવો!", "Bird ahead!")
-          : hit
-            ? L("પેંચ!", "Contact!") +
-              " " +
-              Math.min(
-                100,
-                Math.floor(
-                  Math.max(
-                    ...kites
-                      .slice(1)
-                      .map((k, i) => (engaged[i + 1] ? k.wear : 0)),
-                  ) * 100,
-                ),
-              ) +
-              "%"
-            : a.strain
-              ? L("તાણ ઘટાડો", "Ease off")
-              : L("લિફ્ટ ઓછી", "Stall");
+        : limit && !hit
+          ? a.length > 62
+            ? L("દોરી ઓછી · ખેંચો", "Low reserve · pull")
+            : L("ઢીલ આપો", "Too close · release")
+          : a.wear >= 0.75 && !hit
+            ? L("દોરી નબળી", "Line worn")
+            : dodge
+              ? L("પક્ષી બચાવો!", "Bird ahead!")
+              : hit
+                ? L("પેંચ!", "Contact!") +
+                  " " +
+                  Math.min(
+                    100,
+                    Math.floor(
+                      Math.max(
+                        ...kites
+                          .slice(1)
+                          .map((k, i) => (engaged[i + 1] ? k.wear : 0)),
+                      ) * 100,
+                    ),
+                  ) +
+                  "%"
+                : a.strain
+                  ? L("તાણ ઘટાડો", "Ease off")
+                  : L("લિફ્ટ ઓછી", "Stall");
     }
   }
   then = now;
@@ -1309,6 +1345,9 @@ function frame(now: number) {
     daylight(),
     mode === "rings" && kites.length ? run.next : undefined,
     save.reduced,
+    kites.length ? breezeAt(time) : undefined,
+    kites.length ? breezeAt(time + 2) : undefined,
+    paused ? 1 : clamp(acc / dt, 0, 1),
   );
   requestAnimationFrame(frame);
 }

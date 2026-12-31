@@ -7,6 +7,7 @@ function snapshot(k: Kite) {
   copy.old = [];
   copy.damage = k.damage.slice();
   copy.p = k.p.clone();
+  copy.previous = k.previous.clone();
   copy.v = k.v.clone();
   copy.anchor = k.anchor.clone();
   return copy;

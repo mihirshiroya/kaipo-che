@@ -1,3 +1,4 @@
+import { pennant } from "./pennant";
 import { firki } from "./firki";
 import { terrace } from "./terrace";
 import { atmosphere } from "./atmosphere";
@@ -204,6 +205,11 @@ for (let j = 0; j < 8; j++) {
   gate.add(mark);
 }
 scene.add(gate);
+const windsocks = [
+  pennant(scene, -16, 7.2, -24, 0xf7491a),
+  pennant(scene, 15.7, 7.1, -25, 0xffad19),
+  pennant(scene, -4.2, 5, -18, 0x149599),
+];
 export function draw(
   ks: Kite[],
   t: number,
@@ -215,6 +221,9 @@ export function draw(
   daylight = level,
   target?: T.Vector3,
   reduced = false,
+  flow = wind(t, level),
+  forecast = flow,
+  blend = 1,
 ) {
   const play = ks.length > 0,
     night = daylight === 8 && play;
@@ -224,7 +233,9 @@ export function draw(
     gate.rotation.set(0.61, 0, t * 0.41);
   }
   flags.visible = !play;
-  district(t, night);
+  const motion = reduced ? 0 : t;
+  district(motion, night);
+  windsocks.forEach((w) => w(motion, forecast));
   ambient.intensity = night ? 0.68 : 1.42;
   sun.color.set(daylight >= 5 && play ? 0xff996a : 0xffe4b9);
   sun.position.set(9, 6, 4);
@@ -236,7 +247,9 @@ export function draw(
   hazard.visible = play && level === 4;
   bird.visible = play && level === 7;
   bird.position.copy(birdPos(t));
-  const p = ks[0]?.p;
+  const p = play
+    ? new V().lerpVectors(ks[0].previous, ks[0].p, blend)
+    : new V();
   cam.position.set(0, 0, play ? 2 : 0);
   cam.rotation.order = "YXZ";
   cam.rotation.x = play ? Math.atan2(p.y, 2 - p.z) * 0.67 : 0.185;
@@ -277,10 +290,9 @@ export function draw(
   spark.material.emissiveIntensity = 1 + Math.sin(t * 26) * 0.6;
   if (hit) spark.position.copy(hit);
   sky.forEach((g, i) => {
-    g.rotation.z = Math.sin(t + i) * 0.52;
-    g.position.y = g.userData.home.y + 1.4 * Math.sin(i + t * 0.67);
-    g.position.x =
-      g.userData.home.x + 3 * Math.sin(i + t * 0.31) + wind(t, level).x;
+    g.rotation.z = Math.sin(motion + i) * 0.4 - flow.x * 0.12;
+    g.position.y = g.userData.home.y + 1.4 * Math.sin(i + motion * 0.67);
+    g.position.x = g.userData.home.x + 3 * Math.sin(i + motion * 0.31) + flow.x;
     g.visible = !play || level === 9 || i < 17;
   });
   models.forEach((g, i) => {
@@ -288,14 +300,15 @@ export function draw(
       line = strings[i];
     line.visible = g.visible = !!k || (!play && !i);
     if (!g.visible) return;
-    sails[i].animate(t, k, i ? (design === i ? 0 : i) : design);
+    sails[i].animate(motion, k, i ? (design === i ? 0 : i) : design);
     if (k) {
-      g.position.copy(k.p);
+      g.position.lerpVectors(k.previous, k.p, blend);
       g.scale.set(k.shape ? 2.7 : 2.18, 2.21, 2.28);
       g.rotation.set(
         k.dead ? k.dead * 3 : 0.53 + k.pitch + 0.025 * Math.sin(6 * t),
         k.bank,
-        -k.heading + 0.07 * Math.sin(t * 5),
+        -T.MathUtils.lerp(k.priorHeading, k.heading, blend) +
+          0.04 * Math.sin(motion * 5),
       );
       line.geometry.setFromPoints(k.line);
       const bridle = g.localToWorld(new V(0, 0, 0.52));
@@ -323,6 +336,6 @@ export function draw(
     }
     line.frustumCulled = false;
   });
-  weather(t, play ? daylight : 0, cam);
+  weather(motion, play ? daylight : 0, cam);
   renderer.render(scene, cam);
 }

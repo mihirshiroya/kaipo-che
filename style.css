@@ -444,3 +444,9 @@ select:focus-visible {
   outline: 3px solid #00acde;
   outline-offset: 3px;
 }
+#skip {
+  position: absolute;
+  right: 4vw;
+  bottom: 26%;
+  font-size: 0.88em;
+}

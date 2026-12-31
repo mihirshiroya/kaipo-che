@@ -206,3 +206,48 @@ test("tilt crosses the orientation seam smoothly, filters input and honours the 
   for (let i = 0; i < 10; i++) s = filtered(s, 1, 0.28, false);
   assert.ok(s > 0.95 && s < 1);
 });
+import { localAir } from "./flight";
+import { Vector3 } from "three";
+test("roof shelter, thermals and lee-side downdraft affect local air", () => {
+  const w = new Vector3(0, 0, -8);
+  assert.ok(
+    localAir(w, new Vector3(0, 24, 0)).length() >
+      localAir(w, new Vector3()).length(),
+  );
+  assert.ok(localAir(w, new Vector3(-13, 20, -25)).y > 0.65);
+  assert.ok(localAir(w, new Vector3(15, 20, -22)).y < -0.6);
+});
+test("co-moving parallel segments cannot cause a false cut", () => {
+  const a = new Kite(),
+    b = new Kite();
+  a.speed = b.speed = 6;
+  for (let i = 0; i < 180; i++) contact(a, b);
+  assert.equal(a.wear + b.wear, 0);
+});
+test("reel spins up smoothly, holds in neutral and cannot exceed its reserve", () => {
+  const k = new Kite();
+  k.step(wind(0, 1), 0, -1);
+  assert.ok(k.speed < 0 && k.speed > -3);
+  const before = k.length;
+  k.step(wind(0.01, 1), 0, 0);
+  assert.equal(k.length, before);
+  for (let i = 0; i < 1600; i++) k.step(wind(dt * i, 1), 0, -1);
+  assert.equal(k.length, 65);
+  assert.equal(k.speed, 0);
+});
+test("simultaneous sliding contact wears both crossing segments in the same step", () => {
+  const a = new Kite(),
+    b = new Kite();
+  for (let i = 0; i <= 32; i++) {
+    a.line[i].set(i - 16, 0, 0);
+    b.line[i].set(0, i - 16, 0);
+  }
+  a.speed = b.speed = 6;
+  for (let i = 0; i < 600 && a.wear < 1; i++) contact(a, b);
+  assert.ok(a.wear >= 1 && a.wear === b.wear);
+});
+test("still air cannot sustain lift and the line sags", () => {
+  const a = new Kite();
+  for (let i = 0; i < 120; i++) a.step(new Vector3(), 0, 0);
+  assert.ok(a.p.y < 19 && a.line[16].y < a.p.y / 2 && a.tension === 0);
+});
